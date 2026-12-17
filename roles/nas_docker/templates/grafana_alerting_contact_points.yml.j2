@@ -1,0 +1,18 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Telegram SysAlert
+    receivers:
+      - uid: telegram_sysalert
+        type: telegram
+        disableResolveMessage: false
+        settings:
+          bottoken: "$SYSALERT_TG_BOT_TOKEN"
+          chatid: "8455819303"
+          parse_mode: "HTML"
+          message: |
+            {% raw %}{{ if eq .Status "firing" }}🚨 <b>ALARM</b>{{ else }}✅ <b>ENTWARNUNG</b>{{ end }}
+            <b>{{ .CommonLabels.alertname }}</b>
+            {{ range .Alerts }}• {{ .Annotations.summary }}
+            {{ end }}{% endraw %}

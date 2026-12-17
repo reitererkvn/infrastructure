@@ -41,6 +41,7 @@
     dest: "/usr/local/bin/{{ item }}"
     mode: '0755'
   loop:
+    - hdd-state-metrics.sh
     - immich-mover.sh
     - nas_cloud_sync.sh
     - nas_local_snapshot_sync.sh
@@ -51,6 +52,8 @@
     dest: "/etc/systemd/system/{{ item }}"
     mode: '0644'
   loop:
+    - hdd-state-metrics.service
+    - hdd-state-metrics.timer
     - homeserver-cloud-backup.service
     - homeserver-cloud-backup.path
     - immich-tiering.service
@@ -68,6 +71,7 @@
     state: started
     daemon_reload: yes
   loop:
+    - hdd-state-metrics.timer
     - homeserver-cloud-backup.path
     - immich-tiering.timer
     - nas-cloud-backup.path

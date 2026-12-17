@@ -26,26 +26,12 @@ groups:
               to: 0
             datasourceUid: __expr__
             model:
-              conditions:
-                - evaluator:
-                    params:
-                      - 1
-                    type: lt
-                  operator:
-                    type: and
-                  query:
-                    params:
-                      - C
-                  reducer:
-                    params: []
-                    type: last
-                  type: query
               datasource:
                 type: __expr__
                 uid: __expr__
-              expression: A
+              expression: "$A < 1"
               refId: C
-              type: threshold
+              type: math
         noDataState: OK
         execErrorState: Alerting
         for: 1m
@@ -74,26 +60,12 @@ groups:
               to: 0
             datasourceUid: __expr__
             model:
-              conditions:
-                - evaluator:
-                    params:
-                      - 97200
-                    type: gt
-                  operator:
-                    type: and
-                  query:
-                    params:
-                      - C
-                  reducer:
-                    params: []
-                    type: last
-                  type: query
               datasource:
                 type: __expr__
                 uid: __expr__
-              expression: A
+              expression: "$A > 97200"
               refId: C
-              type: threshold
+              type: math
         noDataState: OK
         execErrorState: Alerting
         for: 5m
@@ -122,26 +94,12 @@ groups:
               to: 0
             datasourceUid: __expr__
             model:
-              conditions:
-                - evaluator:
-                    params:
-                      - 1
-                    type: lt
-                  operator:
-                    type: and
-                  query:
-                    params:
-                      - C
-                  reducer:
-                    params: []
-                    type: last
-                  type: query
               datasource:
                 type: __expr__
                 uid: __expr__
-              expression: A
+              expression: "$A < 1"
               refId: C
-              type: threshold
+              type: math
         noDataState: Alerting
         execErrorState: Alerting
         for: 2m
@@ -170,26 +128,12 @@ groups:
               to: 0
             datasourceUid: __expr__
             model:
-              conditions:
-                - evaluator:
-                    params:
-                      - 90
-                    type: gt
-                  operator:
-                    type: and
-                  query:
-                    params:
-                      - C
-                  reducer:
-                    params: []
-                    type: last
-                  type: query
               datasource:
                 type: __expr__
                 uid: __expr__
-              expression: A
+              expression: "$A > 90"
               refId: C
-              type: threshold
+              type: math
         noDataState: OK
         execErrorState: Alerting
         for: 5m

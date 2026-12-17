@@ -66,9 +66,10 @@
 - name: Deploy SSH authorized_keys for kevin
   ansible.posix.authorized_key:
     user: kevin
-    key: "{{ admin_ssh_pubkeys }}"
+    key: "{{ item }}"
     state: present
     exclusive: yes
+    loop: "{{ admin_ssh_pubkeys }}"
 
 - name: Grant passwordless sudo to kevin
   ansible.builtin.copy:

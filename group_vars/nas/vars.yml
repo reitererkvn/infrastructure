@@ -7,7 +7,6 @@ docker_apps_services:
   - caddy
   - vaultwarden
   - immich
-  - cloudflared
   - adguard
   - paperless
   - ollama

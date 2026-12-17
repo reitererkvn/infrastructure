@@ -15,9 +15,8 @@ Diese Rolle verwaltet und automatisiert die Docker-Container-Infrastruktur auf d
 | **Home Assistant** | `homeassistant`, `matter-server` | Host-Netzwerk (`8122` / `ha.rnet.at`, Matter `3003`) | Hausautomatisierung & Matter/Thread Border Controller (`172.30.0.1:5580`). |
 | **Vaultwarden** | `vaultwarden` | `80` (intern) / `vault.rnet.at` | Bitwarden-kompatibler Passwort-Tresor. |
 | **AdGuard Home** | `adguard` | `53` (DNS), `3002` (Tailscale HTTPS via Caddy) | Lokaler DNS- & Ad-Blocker. |
-| **Caddy** | `caddy` | Bridge `proxy_net` (`80`, `443`, `100.72.31.15:3000-3003,9090`) | Reverse Proxy mit automatischem TLS via Cloudflare DNS / Tailscale. |
+| **Caddy** | `caddy` | Bridge `proxy_net` (`80`, `443`, `100.72.31.15:3000-3003,9090`) | Reverse Proxy mit automatischem TLS via Let's Encrypt (`TLS-ALPN-01` über `dmz-01`) / Tailscale. |
 | **Monitoring** | `prometheus`, `grafana`, `node-exporter-nas` | `9090`, `3001` (Tailscale HTTPS via Caddy), `172.30.0.1:9100` | Metriken und Systemdashboards. |
-| **Cloudflared** | `cloudflared` | `proxy_net` | Cloudflare Zero Trust Tunnel für sichere externe Endpunkte. |
 
 ---
 

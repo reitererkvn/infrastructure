@@ -1,8 +1,6 @@
 services:
   caddy:
-    build:
-      context: /opt/docker/caddy
-      dockerfile: Dockerfile
+    image: caddy:latest
     container_name: caddy
     restart: unless-stopped
     ports:
@@ -15,8 +13,6 @@ services:
       - "100.72.31.15:9090:9090"
     networks:
       - proxy_net
-    env_file:
-      - .env
     volumes:
       - /opt/docker/caddy/Caddyfile:/etc/caddy/Caddyfile
       - /opt/docker/caddy/data:/data

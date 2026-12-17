@@ -36,27 +36,18 @@ nas-01.taildfad90.ts.net:9090 {
     reverse_proxy prometheus:9090
 }
 
-# Home Assistant (Public Access via INWX Domain)
+# Home Assistant (Public Access via INWX Domain & DMZ L4 Passthrough)
 ha.rnet.at {
-    tls {
-        dns cloudflare {$CLOUDFLARE_API_TOKEN}
-    }
     reverse_proxy 192.168.178.46:8122
 }
 
-# Immich (Public Access via INWX Domain)
+# Immich (Public Access via INWX Domain & DMZ L4 Passthrough)
 immich.rnet.at {
-    tls {
-        dns cloudflare {$CLOUDFLARE_API_TOKEN}
-    }
     reverse_proxy immich_server:2283
 }
 
-# Vaultwarden (Public Access via INWX Domain)
+# Vaultwarden (Public Access via INWX Domain & DMZ L4 Passthrough)
 vault.rnet.at {
-    tls {
-        dns cloudflare {$CLOUDFLARE_API_TOKEN}
-    }
     reverse_proxy vaultwarden:80
 }
 
@@ -76,10 +67,7 @@ nas-01.taildfad90.ts.net:3003 {
     reverse_proxy 172.30.0.1:5580
 }
 
-# Paperless-ngx (Public Access via INWX Domain)
+# Paperless-ngx (Public Access via INWX Domain & DMZ L4 Passthrough)
 docs.rnet.at {
-    tls {
-        dns cloudflare {$CLOUDFLARE_API_TOKEN}
-    }
     reverse_proxy paperless_webserver:8000
 }

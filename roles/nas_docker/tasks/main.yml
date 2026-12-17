@@ -72,7 +72,6 @@
     - { path: /opt/docker/vaultwarden/data, service: 'vaultwarden' }
     - { path: /opt/docker/immich, group: "root", service: 'immich' }
     - { path: /opt/docker/immich/model-cache, group: "root", service: 'immich' }
-    - { path: /opt/docker/cloudflared, service: 'cloudflared' }
     - { path: /opt/docker/adguard, service: 'adguard' }
     - { path: /opt/docker/adguard/work, service: 'adguard' }
     - { path: /opt/docker/adguard/conf, service: 'adguard' }
@@ -128,20 +127,27 @@
     - paperless
     - immich
     - grafana
-    - caddy
-    - cloudflared
     - semaphore
     - vaultwarden
   when: "item in (docker_apps_services | default([]))"
-- name: Deploy Caddy Dockerfile
+- name: Remove legacy cloudflared stack if present
   become: true
-  ansible.builtin.template:
-    src: caddy_Dockerfile.j2
-    dest: /opt/docker/caddy/Dockerfile
-    mode: '0644'
-    owner: root
-    group: root
-  when: "'caddy' in (docker_apps_services | default([]))"
+  community.docker.docker_compose_v2:
+    project_src: /opt/docker/cloudflared
+    state: absent
+    remove_orphans: true
+  when: "'cloudflared' not in (docker_apps_services | default([]))"
+  failed_when: false
+- name: Remove legacy Cloudflare files and directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /opt/docker/cloudflared
+    - /opt/docker/caddy/Dockerfile
+    - /opt/docker/caddy/.env
+  when: "'cloudflared' not in (docker_apps_services | default([]))"
 - name: Gather local SSH host public keys for Semaphore known_hosts
   become: true
   ansible.builtin.slurp:

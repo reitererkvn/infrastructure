@@ -19,8 +19,8 @@ dmz_allowed_sni_hosts:
   - docs.rnet.at
 
 admin_ssh_pubkeys: 
-  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILYy9YqQX86CfICNtiRf6t1tjU/QCv8jN4+BMVcOrmF1 kevin@homeserver"
-  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOz+pWCvDwgtcbWE3K7OGF1mBYUw0OrHq4eS5ohgeJCB reitererkvn@gmail.com"
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILYy9YqQX86CfICNtiRf6t1tjU/QCv8jN4+BMVcOrmF1 kevin@homeserver
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOz+pWCvDwgtcbWE3K7OGF1mBYUw0OrHq4eS5ohgeJCB reitererkvn@gmail.com
 
 # Populated once hosts generate their /etc/wireguard/wg-dmz.pub keys
 dmz_wg_server_pubkey: "VF3AEIKMrYfsbJ94YdrMqmwmvy8b2dcLx/JI03ZHPxU="

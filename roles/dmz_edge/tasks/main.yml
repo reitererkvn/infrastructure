@@ -25,6 +25,7 @@
       - nftables
       - wireguard-tools
       - haproxy
+      - prometheus-node-exporter
       - unattended-upgrades
       - apt-listchanges
       - zsh
@@ -302,5 +303,22 @@
 - name: Enable and start HAProxy service
   ansible.builtin.systemd:
     name: haproxy
+    enabled: true
+    state: started
+
+- name: Bind prometheus-node-exporter strictly to WireGuard tunnel IP
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    content: |
+      # Managed by Ansible (dmz_edge)
+      ARGS="--web.listen-address={{ dmz_wg_server_ip }}:9100"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart prometheus-node-exporter
+
+- name: Enable and start prometheus-node-exporter service
+  ansible.builtin.systemd:
+    name: prometheus-node-exporter
     enabled: true
     state: started

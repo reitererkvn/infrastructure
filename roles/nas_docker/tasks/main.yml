@@ -104,6 +104,18 @@
     - { src: grafana_datasource_prometheus.yml.j2, dest: /opt/docker/grafana/provisioning/datasources/prometheus.yml }
     - { src: grafana_dashboards_provider.yml.j2, dest: /opt/docker/grafana/provisioning/dashboards/dashboards.yml }
   when: "'grafana' in (docker_apps_services | default([]))"
+- name: Deploy Grafana provisioned dashboards
+  become: true
+  ansible.builtin.copy:
+    src: "grafana/dashboards/{{ item }}"
+    dest: "/opt/docker/grafana/provisioning/dashboards/definitions/{{ item }}"
+    mode: '0644'
+    owner: root
+    group: root
+  loop:
+    - nas-overview.json
+    - dmz-overview.json
+  when: "'grafana' in (docker_apps_services | default([]))"
 - name: Deploy Docker Compose files
   become: true
   ansible.builtin.template:

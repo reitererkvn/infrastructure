@@ -1,0 +1,210 @@
+{
+  "uid": "dmz-01-overview",
+  "title": "DMZ-01 — Edge VPS, HAProxy & CrowdSec",
+  "description": "Übersicht über dmz-01 (Netcup 2 vCPU / 2 GB RAM, HAProxy L4 SNI-Passthrough, CrowdSec, WireGuard Tunnel)",
+  "tags": ["dmz", "security", "haproxy", "crowdsec"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "editable": true,
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "DMZ Status",
+      "gridPos": { "x": 0, "y": 0, "w": 3, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "up{job=\"node-exporter\",instance=\"DMZ\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "ONLINE", "color": "green" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "textMode": "value" }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Uptime",
+      "gridPos": { "x": 3, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "node_time_seconds{instance=\"DMZ\"} - node_boot_time_seconds{instance=\"DMZ\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": { "unit": "s", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] } }
+      },
+      "options": { "colorMode": "value", "graphMode": "none" }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Aktive CrowdSec Bans",
+      "gridPos": { "x": 7, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "sum(cs_active_decisions{instance=\"DMZ\"}) or vector(0)", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }, { "color": "red", "value": 25 }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area" }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Aktive HTTPS Sessions",
+      "gridPos": { "x": 11, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "haproxy_frontend_current_sessions{proxy=\"fe_https_sni\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 100 }, { "color": "red", "value": 500 }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area" }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Geblockte Scans (HAProxy)",
+      "gridPos": { "x": 15, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "sum(haproxy_frontend_denied_sessions_total{proxy=~\"fe_https_sni|fe_http_redirect\"}) + sum(haproxy_frontend_denied_connections_total{proxy=~\"fe_https_sni|fe_http_redirect\"})", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }, { "color": "orange", "value": 10 }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area" }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "RAM Belegung (2 GiB)",
+      "gridPos": { "x": 19, "y": 0, "w": 5, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "(1 - (node_memory_MemAvailable_bytes{instance=\"DMZ\"} / node_memory_MemTotal_bytes{instance=\"DMZ\"})) * 100", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 70 }, { "color": "red", "value": 85 }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area" }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Netzwerk-Durchsatz (Public eth0 vs. WireGuard Tunnel wg-dmz)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "rate(node_network_receive_bytes_total{instance=\"DMZ\",device=\"eth0\"}[1m]) * 8", "legendFormat": "Public RX (eth0)", "refId": "A" },
+        { "expr": "-rate(node_network_transmit_bytes_total{instance=\"DMZ\",device=\"eth0\"}[1m]) * 8", "legendFormat": "Public TX (eth0)", "refId": "B" },
+        { "expr": "rate(node_network_receive_bytes_total{instance=\"DMZ\",device=\"wg-dmz\"}[1m]) * 8", "legendFormat": "WireGuard RX (wg-dmz)", "refId": "C" },
+        { "expr": "-rate(node_network_transmit_bytes_total{instance=\"DMZ\",device=\"wg-dmz\"}[1m]) * 8", "legendFormat": "WireGuard TX (wg-dmz)", "refId": "D" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bps", "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "HAProxy Verbindungen & Geblockte SNI-Scans",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "rate(haproxy_frontend_sessions_total{proxy=\"fe_https_sni\"}[1m]) * 60", "legendFormat": "HTTPS Sessions/min", "refId": "A" },
+        { "expr": "rate(haproxy_backend_sessions_total{proxy=\"be_nas_caddy\"}[1m]) * 60", "legendFormat": "Weitergeleitet an NAS/min", "refId": "B" },
+        { "expr": "rate(haproxy_frontend_denied_sessions_total{proxy=\"fe_https_sni\"}[1m]) * 60", "legendFormat": "Geblockte SNI-Scans/min", "refId": "C" },
+        { "expr": "rate(haproxy_frontend_sessions_total{proxy=\"fe_http_redirect\"}[1m]) * 60", "legendFormat": "Port 80 Hits/min", "refId": "D" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0, "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "CrowdSec — Aktive Bans & Alerts nach Szenario",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "cs_active_decisions{instance=\"DMZ\"}", "legendFormat": "Aktiv gebannt: {{reason}}", "refId": "A" },
+        { "expr": "cs_alerts{instance=\"DMZ\"}", "legendFormat": "Alerts gesamt: {{reason}}", "refId": "B" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0, "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "HAProxy Durchsatz (HTTPS Passthrough)",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "rate(haproxy_frontend_bytes_in_total{proxy=\"fe_https_sni\"}[1m]) * 8", "legendFormat": "HTTPS Inbound (Client → DMZ)", "refId": "A" },
+        { "expr": "-rate(haproxy_frontend_bytes_out_total{proxy=\"fe_https_sni\"}[1m]) * 8", "legendFormat": "HTTPS Outbound (DMZ → Client)", "refId": "B" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bps", "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "VPS CPU & Load (2 vCPUs)",
+      "gridPos": { "x": 0, "y": 19, "w": 8, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "100 - (avg(rate(node_cpu_seconds_total{instance=\"DMZ\",mode=\"idle\"}[2m])) * 100)", "legendFormat": "CPU %", "refId": "A" },
+        { "expr": "node_load1{instance=\"DMZ\"} * 50", "legendFormat": "Load 1m (x50)", "refId": "B" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0, "max": 100, "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "VPS RAM & Swap (2 GiB + 1 GiB)",
+      "gridPos": { "x": 8, "y": 19, "w": 8, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "node_memory_MemTotal_bytes{instance=\"DMZ\"} - node_memory_MemAvailable_bytes{instance=\"DMZ\"}", "legendFormat": "RAM Belegt", "refId": "A" },
+        { "expr": "node_memory_MemAvailable_bytes{instance=\"DMZ\"}", "legendFormat": "RAM Verfügbar", "refId": "B" },
+        { "expr": "node_memory_SwapTotal_bytes{instance=\"DMZ\"} - node_memory_SwapFree_bytes{instance=\"DMZ\"}", "legendFormat": "Swap Belegt", "refId": "C" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes", "min": 0, "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 13,
+      "type": "gauge",
+      "title": "VPS Disk Belegung (/ — 60 GiB)",
+      "gridPos": { "x": 16, "y": 19, "w": 8, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "(1 - (node_filesystem_avail_bytes{instance=\"DMZ\",mountpoint=\"/\"} / node_filesystem_size_bytes{instance=\"DMZ\",mountpoint=\"/\"})) * 100", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 70 }, { "color": "red", "value": 85 }] }
+        }
+      }
+    }
+  ]
+}

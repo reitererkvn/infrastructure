@@ -1,0 +1,235 @@
+{
+  "uid": "nas-01-overview",
+  "title": "NAS-01 — System, Storage & Netzwerk",
+  "description": "Übersicht über nas-01 (i5-12400F, 16GB RAM, NVMe SSD, 3TB WD Red HDD, WireGuard DMZ-Tunnel)",
+  "tags": ["nas", "infrastructure", "homeserver"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "editable": true,
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Status",
+      "gridPos": { "x": 0, "y": 0, "w": 3, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "up{job=\"node-exporter\",instance=\"NAS\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "ONLINE", "color": "green" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "textMode": "value" }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Uptime",
+      "gridPos": { "x": 3, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "node_time_seconds{instance=\"NAS\"} - node_boot_time_seconds{instance=\"NAS\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": { "unit": "s", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] } }
+      },
+      "options": { "colorMode": "value", "graphMode": "none" }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "CPU Auslastung",
+      "gridPos": { "x": 7, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "100 - (avg(rate(node_cpu_seconds_total{instance=\"NAS\",mode=\"idle\"}[2m])) * 100)", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 70 }, { "color": "red", "value": 90 }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area" }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "RAM Belegung",
+      "gridPos": { "x": 11, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "(1 - (node_memory_MemAvailable_bytes{instance=\"NAS\"} / node_memory_MemTotal_bytes{instance=\"NAS\"})) * 100", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 75 }, { "color": "red", "value": 90 }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area" }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "CPU Temp",
+      "gridPos": { "x": 15, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "node_hwmon_temp_celsius{instance=\"NAS\",chip=\"platform_coretemp_0\",sensor=\"temp1\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 65 }, { "color": "red", "value": 80 }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area" }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "NVMe SSD Temp",
+      "gridPos": { "x": 19, "y": 0, "w": 5, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "node_hwmon_temp_celsius{instance=\"NAS\",chip=\"nvme_nvme0\",sensor=\"temp1\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 55 }, { "color": "red", "value": 70 }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area" }
+    },
+    {
+      "id": 7,
+      "type": "gauge",
+      "title": "NVMe SSD (/) — 512 GB",
+      "gridPos": { "x": 0, "y": 4, "w": 8, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "(1 - (node_filesystem_avail_bytes{instance=\"NAS\",mountpoint=\"/\"} / node_filesystem_size_bytes{instance=\"NAS\",mountpoint=\"/\"})) * 100", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 75 }, { "color": "red", "value": 88 }] }
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "gauge",
+      "title": "3TB WD Red HDD (/mnt/HDD-01)",
+      "gridPos": { "x": 8, "y": 4, "w": 8, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "(1 - (node_filesystem_avail_bytes{instance=\"NAS\",mountpoint=\"/mnt/HDD-01\"} / node_filesystem_size_bytes{instance=\"NAS\",mountpoint=\"/mnt/HDD-01\"})) * 100", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 75 }, { "color": "red", "value": 88 }] }
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Freier Speicher (SSD / HDD / MergerFS)",
+      "gridPos": { "x": 16, "y": 4, "w": 8, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "node_filesystem_avail_bytes{instance=\"NAS\",mountpoint=\"/\"}", "legendFormat": "SSD (/)", "refId": "A" },
+        { "expr": "node_filesystem_avail_bytes{instance=\"NAS\",mountpoint=\"/mnt/HDD-01\"}", "legendFormat": "HDD-01", "refId": "B" },
+        { "expr": "node_filesystem_avail_bytes{instance=\"NAS\",mountpoint=\"/usr/lib/immich\"}", "legendFormat": "Immich Pool", "refId": "C" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "orange", "value": 53687091200 }, { "color": "green", "value": 107374182400 }] }
+        }
+      },
+      "options": { "orientation": "horizontal", "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "CPU Auslastung & Load Average",
+      "gridPos": { "x": 0, "y": 9, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "100 - (avg(rate(node_cpu_seconds_total{instance=\"NAS\",mode=\"idle\"}[2m])) * 100)", "legendFormat": "CPU Gesamt %", "refId": "A" },
+        { "expr": "avg(rate(node_cpu_seconds_total{instance=\"NAS\",mode=\"iowait\"}[2m])) * 100", "legendFormat": "I/O Wait %", "refId": "B" },
+        { "expr": "node_load1{instance=\"NAS\"} * 10", "legendFormat": "Load 1m (x10)", "refId": "C" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0, "max": 100, "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "RAM Nutzung (16 GiB)",
+      "gridPos": { "x": 12, "y": 9, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "node_memory_MemTotal_bytes{instance=\"NAS\"} - node_memory_MemAvailable_bytes{instance=\"NAS\"}", "legendFormat": "Belegt (App)", "refId": "A" },
+        { "expr": "node_memory_Cached_bytes{instance=\"NAS\"} + node_memory_Buffers_bytes{instance=\"NAS\"}", "legendFormat": "Page Cache / Buffers", "refId": "B" },
+        { "expr": "node_memory_MemAvailable_bytes{instance=\"NAS\"}", "legendFormat": "Verfügbar", "refId": "C" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes", "min": 0, "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Netzwerk-Durchsatz (LAN enp2s0 vs. DMZ WireGuard wg-dmz)",
+      "gridPos": { "x": 0, "y": 17, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "rate(node_network_receive_bytes_total{instance=\"NAS\",device=\"enp2s0\"}[1m]) * 8", "legendFormat": "LAN RX (enp2s0)", "refId": "A" },
+        { "expr": "-rate(node_network_transmit_bytes_total{instance=\"NAS\",device=\"enp2s0\"}[1m]) * 8", "legendFormat": "LAN TX (enp2s0)", "refId": "B" },
+        { "expr": "rate(node_network_receive_bytes_total{instance=\"NAS\",device=\"wg-dmz\"}[1m]) * 8", "legendFormat": "DMZ Tunnel RX (wg-dmz)", "refId": "C" },
+        { "expr": "-rate(node_network_transmit_bytes_total{instance=\"NAS\",device=\"wg-dmz\"}[1m]) * 8", "legendFormat": "DMZ Tunnel TX (wg-dmz)", "refId": "D" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bps", "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Disk I/O Durchsatz (NVMe vs. 3TB WD Red — 0 B/s = Standby)",
+      "gridPos": { "x": 12, "y": 17, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "rate(node_disk_read_bytes_total{instance=\"NAS\",device=~\"nvme0n1|sd[a-z]\"}[1m])", "legendFormat": "{{device}} Read", "refId": "A" },
+        { "expr": "-rate(node_disk_written_bytes_total{instance=\"NAS\",device=~\"nvme0n1|sd[a-z]\"}[1m])", "legendFormat": "{{device}} Write", "refId": "B" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "Bps", "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Hardware Temperaturen (CPU & NVMe)",
+      "gridPos": { "x": 0, "y": 25, "w": 24, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "node_hwmon_temp_celsius{instance=\"NAS\",chip=\"platform_coretemp_0\",sensor=\"temp1\"}", "legendFormat": "CPU Package", "refId": "A" },
+        { "expr": "node_hwmon_temp_celsius{instance=\"NAS\",chip=\"nvme_nvme0\",sensor=\"temp1\"}", "legendFormat": "NVMe SSD", "refId": "B" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "celsius", "min": 20, "custom": { "fillOpacity": 10, "lineWidth": 2 } }
+      }
+    }
+  ]
+}

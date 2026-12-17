@@ -6,11 +6,47 @@
 set -uo pipefail
 
 MODE=${1:-} # 'homeserver' oder 'nas'
+METRICS_DIR="/var/lib/node_exporter/textfile_collector"
+START_TIME=$(date +%s)
 ERRORS=0
 
 record_error() {
     echo "[FEHLER] $1" >&2
     ERRORS=$((ERRORS + 1))
+}
+
+write_backup_metrics() {
+    local status=$1
+    local job="cloud_${MODE}"
+    local now end_dur prev_success=0
+    now=$(date +%s)
+    end_dur=$((now - START_TIME))
+    mkdir -p "$METRICS_DIR"
+    local target="$METRICS_DIR/backup_${job}.prom"
+    if [[ "$status" -eq 1 ]]; then
+        prev_success="$now"
+    elif [[ -f "$target" ]]; then
+        prev_success=$(awk -v j="$job" '$0 ~ "^nas_backup_last_success_timestamp_seconds\\{job=\"" j "\"\\}" {print $2}' "$target" 2>/dev/null || echo 0)
+        prev_success=${prev_success:-0}
+    fi
+    cat > "${target}.tmp" <<EOF
+# HELP nas_backup_last_success_timestamp_seconds Unix timestamp of last successful backup run
+# TYPE nas_backup_last_success_timestamp_seconds gauge
+nas_backup_last_success_timestamp_seconds{job="${job}"} ${prev_success}
+# HELP nas_backup_last_run_timestamp_seconds Unix timestamp of last backup run
+# TYPE nas_backup_last_run_timestamp_seconds gauge
+nas_backup_last_run_timestamp_seconds{job="${job}"} ${now}
+# HELP nas_backup_last_status Status of last backup run (1=success, 0=failed)
+# TYPE nas_backup_last_status gauge
+nas_backup_last_status{job="${job}"} ${status}
+# HELP nas_backup_last_errors Number of errors in last backup run
+# TYPE nas_backup_last_errors gauge
+nas_backup_last_errors{job="${job}"} ${ERRORS}
+# HELP nas_backup_last_duration_seconds Duration of last backup run in seconds
+# TYPE nas_backup_last_duration_seconds gauge
+nas_backup_last_duration_seconds{job="${job}"} ${end_dur}
+EOF
+    mv "${target}.tmp" "$target"
 }
 
 if [[ "$MODE" == "homeserver" ]]; then
@@ -42,6 +78,8 @@ export RCLONE_CONFIG="/root/.config/rclone/rclone.conf"
 
 if [[ ! -s "$RESTIC_PASS" ]]; then
     echo "[FEHLER] Restic Passwort nicht gefunden in $RESTIC_PASS!" >&2
+    ERRORS=$((ERRORS + 1))
+    write_backup_metrics 0
     exit 1
 fi
 
@@ -145,7 +183,9 @@ flock -u 200
 
 if [[ "$ERRORS" -gt 0 ]]; then
     echo "[FEHLER] Cloud-Backup ($MODE) mit $ERRORS Fehler(n) beendet!" >&2
+    write_backup_metrics 0
     exit 1
 fi
 
+write_backup_metrics 1
 echo "[+] Backup-Vorgänge für $MODE abgeschlossen."

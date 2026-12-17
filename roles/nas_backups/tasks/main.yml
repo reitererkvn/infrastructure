@@ -27,6 +27,14 @@
     - /usr/local/bin/hdd-spindown.sh
   notify: Reload Systemd
 
+- name: Ensure Prometheus node_exporter textfile collector directory exists
+  ansible.builtin.file:
+    path: /var/lib/node_exporter/textfile_collector
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
 - name: Deploy Backup Scripts
   ansible.builtin.template:
     src: "scripts/{{ item }}.j2"

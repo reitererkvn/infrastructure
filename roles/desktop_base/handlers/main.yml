@@ -1,7 +1,0 @@
----
-- name: Reload Systemd
-  ansible.builtin.systemd:
-    daemon_reload: yes
-
-- name: Reload Udev
-  ansible.builtin.shell: udevadm control --reload-rules && udevadm trigger

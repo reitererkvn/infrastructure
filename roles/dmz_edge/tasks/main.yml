@@ -1,7 +1,7 @@
 ---
 - name: Update apt cache
   ansible.builtin.apt:
-    update_cache: yes
+    update_cache: true
     cache_valid_time: 3600
 
 - name: Upgrade system packages (manual only via --tags system_upgrade)
@@ -58,9 +58,9 @@
   ansible.builtin.user:
     name: kevin
     groups: sudo
-    append: yes
+    append: true
     shell: /usr/bin/zsh
-    create_home: yes
+    create_home: true
     state: present
 
 - name: Deploy SSH authorized_keys for kevin
@@ -68,7 +68,7 @@
     user: kevin
     key: "{{ item }}"
     state: present
-    exclusive: yes
+    exclusive: true
     loop: "{{ admin_ssh_pubkeys }}"
 
 - name: Grant passwordless sudo to kevin
@@ -187,7 +187,7 @@
 - name: Ensure nftables service is enabled and started
   ansible.builtin.systemd:
     name: nftables
-    enabled: yes
+    enabled: true
     state: started
 
 - name: Ensure /etc/apt/keyrings directory exists
@@ -222,7 +222,7 @@
 - name: Ensure CrowdSec LAPI service is running before installing bouncer
   ansible.builtin.systemd:
     name: crowdsec
-    enabled: yes
+    enabled: true
     state: started
 
 - name: Install CrowdSec nftables Firewall Bouncer
@@ -233,7 +233,7 @@
 - name: Ensure CrowdSec nftables Firewall Bouncer is enabled and started
   ansible.builtin.systemd:
     name: crowdsec-firewall-bouncer
-    enabled: yes
+    enabled: true
     state: started
 
 - name: Install CrowdSec HAProxy collection
@@ -279,7 +279,7 @@
 - name: Enable and start WireGuard tunnel ({{ dmz_wg_interface }})
   ansible.builtin.systemd:
     name: "wg-quick@{{ dmz_wg_interface }}"
-    enabled: yes
+    enabled: true
     state: started
 
 - name: Ensure /run/haproxy runtime directory exists before config validation
@@ -303,5 +303,5 @@
 - name: Enable and start HAProxy service
   ansible.builtin.systemd:
     name: haproxy
-    enabled: yes
+    enabled: true
     state: started

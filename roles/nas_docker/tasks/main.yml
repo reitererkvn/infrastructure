@@ -66,6 +66,7 @@
     - { path: /opt/docker/grafana/provisioning/datasources, service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning/dashboards, service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning/dashboards/definitions, service: 'grafana' }
+    - { path: /opt/docker/grafana/provisioning/alerting, service: 'grafana' }
     - { path: /opt/docker/caddy, service: 'caddy' }
     - { path: /opt/docker/caddy/data, service: 'caddy' }
     - { path: /opt/docker/caddy/config, service: 'caddy' }
@@ -104,6 +105,9 @@
   loop:
     - { src: grafana_datasource_prometheus.yml.j2, dest: /opt/docker/grafana/provisioning/datasources/prometheus.yml }
     - { src: grafana_dashboards_provider.yml.j2, dest: /opt/docker/grafana/provisioning/dashboards/dashboards.yml }
+    - { src: grafana_alerting_contact_points.yml.j2, dest: /opt/docker/grafana/provisioning/alerting/contact-points.yml }
+    - { src: grafana_alerting_policies.yml.j2, dest: /opt/docker/grafana/provisioning/alerting/notification-policies.yml }
+    - { src: grafana_alerting_rules.yml.j2, dest: /opt/docker/grafana/provisioning/alerting/alert-rules.yml }
   when: "'grafana' in (docker_apps_services | default([]))"
 - name: Deploy Grafana provisioned dashboards
   become: true

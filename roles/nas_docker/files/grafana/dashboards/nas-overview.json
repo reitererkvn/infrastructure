@@ -175,7 +175,7 @@
       "id": 7,
       "type": "gauge",
       "title": "NVMe SSD (/) — 512 GB",
-      "gridPos": { "x": 0, "y": 8, "w": 8, "h": 5 },
+      "gridPos": { "x": 0, "y": 8, "w": 6, "h": 5 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [{ "expr": "(1 - (node_filesystem_avail_bytes{instance=\"NAS\",mountpoint=\"/\"} / node_filesystem_size_bytes{instance=\"NAS\",mountpoint=\"/\"})) * 100", "refId": "A" }],
       "fieldConfig": {
@@ -192,7 +192,7 @@
       "id": 8,
       "type": "gauge",
       "title": "3TB WD Red HDD (/mnt/HDD-01)",
-      "gridPos": { "x": 8, "y": 8, "w": 8, "h": 5 },
+      "gridPos": { "x": 6, "y": 8, "w": 6, "h": 5 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [{ "expr": "(1 - (node_filesystem_avail_bytes{instance=\"NAS\",mountpoint=\"/mnt/HDD-01\"} / node_filesystem_size_bytes{instance=\"NAS\",mountpoint=\"/mnt/HDD-01\"})) * 100", "refId": "A" }],
       "fieldConfig": {
@@ -206,10 +206,28 @@
       }
     },
     {
+      "id": 23,
+      "type": "stat",
+      "title": "HDD-01 Drehzahl (Standby/Aktiv)",
+      "gridPos": { "x": 12, "y": 8, "w": 5, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "nas_hdd_rpm{device=\"HDD-01\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "rotrpm",
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "0 RPM (Standby)", "color": "green" }, "5400": { "text": "5400 RPM (Aktiv)", "color": "blue" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "blue", "value": 1 }] }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "textMode": "value" }
+    },
+    {
       "id": 9,
       "type": "stat",
       "title": "Freier Speicher (SSD / HDD / MergerFS)",
-      "gridPos": { "x": 16, "y": 8, "w": 8, "h": 5 },
+      "gridPos": { "x": 17, "y": 8, "w": 7, "h": 5 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
         { "expr": "node_filesystem_avail_bytes{instance=\"NAS\",mountpoint=\"/\"}", "legendFormat": "SSD (/)", "refId": "A" },
@@ -338,6 +356,24 @@
       ],
       "fieldConfig": {
         "defaults": { "unit": "Bps", "custom": { "fillOpacity": 15, "lineWidth": 2 } }
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "HDD-01 Drehzahl & Standby-Verlauf (0 RPM = Standby / 5400 RPM = Aktiv)",
+      "gridPos": { "x": 0, "y": 42, "w": 24, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "nas_hdd_rpm{device=\"HDD-01\"}", "legendFormat": "HDD-01 RPM", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "rotrpm",
+          "min": 0,
+          "max": 6000,
+          "custom": { "fillOpacity": 20, "lineWidth": 2, "lineInterpolation": "stepAfter" }
+        }
       }
     }
   ]

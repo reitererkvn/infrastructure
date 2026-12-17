@@ -1,0 +1,6 @@
+[Unit]
+Description=Export HDD-01 Power State / RPM to Prometheus without waking drive
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hdd-state-metrics.sh

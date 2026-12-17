@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Managed by Ansible (nas_backups)
+# Exports HDD-01 standby/active state and nominal spindle RPM (5400 vs 0 RPM) to Prometheus
+# using 'hdparm -C' (ATA CHECK POWER MODE 0xE5), which NEVER wakes a sleeping drive.
+set -euo pipefail
+
+METRICS_DIR="/var/lib/node_exporter/textfile_collector"
+TARGET="${METRICS_DIR}/hdd_state.prom"
+DEVICE="/dev/disk/by-label/HDD-01"
+NOMINAL_RPM=5400
+
+mkdir -p "$METRICS_DIR"
+
+state_out="$(/usr/sbin/hdparm -C "$DEVICE" 2>/dev/null || true)"
+if echo "$state_out" | grep -qi "standby"; then
+    active=0
+    rpm=0
+elif echo "$state_out" | grep -qi "active/idle"; then
+    active=1
+    rpm=$NOMINAL_RPM
+else
+    active=-1
+    rpm=0
+fi
+
+cat > "${TARGET}.tmp" <<EOF
+# HELP nas_hdd_active HDD-01 power state via hdparm -C without waking drive (1=active/idle, 0=standby)
+# TYPE nas_hdd_active gauge
+nas_hdd_active{device="HDD-01"} ${active}
+# HELP nas_hdd_rpm HDD-01 effective spindle speed (5400 RPM when active/idle, 0 RPM when standby)
+# TYPE nas_hdd_rpm gauge
+nas_hdd_rpm{device="HDD-01"} ${rpm}
+EOF
+mv "${TARGET}.tmp" "$TARGET"

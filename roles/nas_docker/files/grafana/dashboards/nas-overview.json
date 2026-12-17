@@ -138,9 +138,9 @@
       "gridPos": { "x": 0, "y": 4, "w": 12, "h": 4 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
-        { "expr": "nas_backup_last_status{job=\"nas_local_sync\"}", "legendFormat": "NAS Local Sync", "refId": "A" },
-        { "expr": "nas_backup_last_status{job=\"cloud_nas\"}", "legendFormat": "Cloud Backup (NAS)", "refId": "B" },
-        { "expr": "nas_backup_last_status{job=\"cloud_homeserver\"}", "legendFormat": "Cloud Backup (Desktop)", "refId": "C" }
+        { "expr": "nas_backup_last_status{exported_job=\"nas_local_sync\"}", "legendFormat": "NAS Local Sync", "refId": "A" },
+        { "expr": "nas_backup_last_status{exported_job=\"cloud_nas\"}", "legendFormat": "Cloud Backup (NAS)", "refId": "B" },
+        { "expr": "nas_backup_last_status{exported_job=\"cloud_homeserver\"}", "legendFormat": "Cloud Backup (Desktop)", "refId": "C" }
       ],
       "fieldConfig": {
         "defaults": {
@@ -159,9 +159,9 @@
       "gridPos": { "x": 12, "y": 4, "w": 12, "h": 4 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
-        { "expr": "time() - nas_backup_last_success_timestamp_seconds{job=\"nas_local_sync\"}", "legendFormat": "NAS Local Sync", "refId": "A" },
-        { "expr": "time() - nas_backup_last_success_timestamp_seconds{job=\"cloud_nas\"}", "legendFormat": "Cloud (NAS)", "refId": "B" },
-        { "expr": "time() - nas_backup_last_success_timestamp_seconds{job=\"cloud_homeserver\"}", "legendFormat": "Cloud (Desktop)", "refId": "C" }
+        { "expr": "time() - nas_backup_last_success_timestamp_seconds{exported_job=\"nas_local_sync\"}", "legendFormat": "NAS Local Sync", "refId": "A" },
+        { "expr": "time() - nas_backup_last_success_timestamp_seconds{exported_job=\"cloud_nas\"}", "legendFormat": "Cloud (NAS)", "refId": "B" },
+        { "expr": "time() - nas_backup_last_success_timestamp_seconds{exported_job=\"cloud_homeserver\"}", "legendFormat": "Cloud (Desktop)", "refId": "C" }
       ],
       "fieldConfig": {
         "defaults": {

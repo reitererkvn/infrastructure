@@ -1,88 +1,127 @@
-# Infrastructure as Code (IaC) Automation Repository
+# Infrastructure as Code (IaC) Monorepo
 
-This repository contains the central Ansible Monorepo for automating and managing the server infrastructure, consisting of a network-attached storage server (`nas-01`) and an edge DMZ VPS (`dmz-01`).
-
-The primary goal of this repository is to ensure **100% reproducibility, idempotency, and security** across all system levels, adhering to modern DevOps and Infrastructure as Code (IaC) standards.
+Zentrales Ansible-Monorepo zur deklarativen, idempotenten Verwaltung der gesamten Server-Infrastruktur (**`nas-01`** im Heimnetz und **`dmz-01`** als exponierter Edge-VPS bei Netcup).
 
 ---
 
-## 🏛️ Architecture & Topology
+## 🏛️ Architektur & Topologie
 
-The infrastructure is orchestrated from a single master playbook (`site.yml`) mapping roles dynamically via `inventory.ini`.
-
-*   **Storage Node (`nas`)**: Debian-based server handling containerized workloads, automated backups, and file storage.
-*   **DMZ Edge Node (`dmz`)**: Exposed Debian 13 VPS (`dmz-01` at Netcup) providing Zero-Knowledge Layer-4 TLS/SNI passthrough (HAProxy + PROXY protocol v2 + CrowdSec + TCP BBR) into `nas-01` over an outbound-initiated Point-to-Point WireGuard tunnel (`10.99.0.0/30`).
-
-## 🎯 Design Principles
-
-1.  **Strict Separation of Concerns**: This repository strictly manages system-level provisioning (packages, mounts, services, docker stacks). User-space configurations (Window Managers, Dotfiles, shell themes) are deliberately isolated in a separate, unprivileged dotfiles repository.
-2.  **Idempotency**: All tasks are designed to be run multiple times without causing unintended side-effects. Hardware configurations (like BTRFS mounts) use UUID-agnostic filesystem labels (e.g., `LABEL=NAS-SSD`) to remain hardware-independent.
-3.  **Zero-Leak Security**: No plaintext secrets, API keys, or `.env` files are tracked in version control. All sensitive data is managed via **Ansible Vault**.
-4.  **Modular Execution**: Roles are highly cohesive and loosely coupled. Execution is governed by Ansible tags, allowing granular updates (e.g., updating only Docker containers without running base OS checks).
-
----
-
-## 📦 Role Breakdown
-
-### NAS Infrastructure (`nas`)
-
-*   **`nas_storage`**: Automates BTRFS subvolume creation (SSD & HDD), MergerFS pooling (`/lib/immich`), and configures Snapper for automated snapshots.
-*   **`nas_base`**: Bootstraps the core OS, configures DNS (`resolv.conf`), official Docker & NVIDIA repositories, `fail2ban`, `hdparm` spindown, and deploys a cross-platform Zsh environment.
-*   **`nas_backups`**: Deploys multi-tiered backup strategies. Orchestrates transactional DB dumps (`pg_dumpall`, `sqlite3`), local BTRFS snapshot sync, cloud synchronization via Restic/Rclone, and SSD-to-HDD Immich tiering (`immich-mover.sh`).
-*   **`nas_dmz_tunnel`**: Establishes the outbound Point-to-Point WireGuard tunnel (`wg-dmz`, `10.99.0.2/30`) to `dmz-01` with fail-closed `nftables` `prerouting` isolation (permitting strictly TCP 443 to Caddy and blocking all lateral DMZ-to-LAN traffic).
-*   **`nas_docker`**: Deploys the self-hosted application stack (Paperless-ngx, Ollama, Home Assistant + Matter, Prometheus, Grafana, Immich, Vaultwarden, AdGuard, Caddy, Semaphore). Dynamically templates `docker-compose.yml` files and securely injects credentials at runtime.
-
-### DMZ Edge Infrastructure (`dmz`)
-
-*   **`dmz_edge`**: Provisions and hardens the Netcup Debian 13 edge VPS (`dmz-01`) via `dmz.yml`: key-only SSH hardening, 1 GiB swap, TCP BBR + 32 MiB socket buffers, `nftables` default-drop firewall, CrowdSec + `nftables` firewall bouncer, Kernel WireGuard (`10.99.0.1/30`), and HAProxy 3.0 Layer-4 SNI whitelist passthrough (`send-proxy-v2`).
-
----
-
-## 📋 Prerequisites (Bootstrap)
-
-Before running against fresh hardware, ensure the following baseline exists:
-1.  **Ansible Collections**: Install required collections via `ansible-galaxy collection install -r requirements.yml`.
-2.  **SSH & Sudo Access**: Passwordless or `--ask-become-pass` sudo privileges for user `kevin`, SSH public key deployed, and `nas-01` host key present in `~/.ssh/known_hosts`.
-3.  **NAS Drivers & VPN**: NVIDIA proprietary kernel driver (`nvidia-driver` 550 for GTX 1070 Ti) and `tailscaled` logged in with **Key Expiry disabled**.
-4.  **Restic Cloud Repository**: Initialized once via `restic init` for both `nas_restic_repo` and `homeserver_restic_repo`.
-
----
-
-## 🔒 Secret Management (Ansible Vault)
-
-To maintain public repository security, all credentials (database passwords, OAuth tokens, API keys) are stored in an encrypted Ansible Vault file:
-`group_vars/nas/secrets.yml`
-
-These files are encrypted using AES-256. During deployment, Ansible decrypts them in-memory and injects the variables into Jinja2 templates (e.g., generating `.env` files for Docker containers).
-
-### Managing Secrets
-To view or edit the encrypted secrets, the Ansible Vault Master Password is required:
-```bash
-ansible-vault edit group_vars/nas/secrets.yml
+```text
+Internet (IPv4/IPv6, INWX DNS + DNSSEC)
+   │  TCP 80 (301→HTTPS) & TCP 443 (L4 TLS/SNI-Whitelist)
+   ▼
+[ dmz-01 — Netcup VPS, Debian 13, 2 vCPU / 2 GB RAM ]
+   • nftables Default-Drop + CrowdSec Security Engine & Firewall Bouncer
+   • TCP BBR + fq + 32 MiB Socket-Buffer + 1 GiB Swap
+   • HAProxy 3.0 Zero-Knowledge L4 SNI-Passthrough (send-proxy-v2, keine TLS-Keys auf VPS)
+   • Prometheus Exporter (node_exporter, HAProxy, CrowdSec) strikt auf 10.99.0.1
+   │
+   ║  WireGuard Point-to-Point Tunnel (wg-dmz: 10.99.0.1/30 ↔ 10.99.0.2/30, MTU 1400)
+   ║  ausgehend von nas-01 initiiert (kein Port-Forwarding auf der FritzBox)
+   ▼
+[ nas-01 — Debian 13, i5-12400F, 16 GB RAM, GTX 1070 Ti, 512 GB NVMe + 3 TB WD Red ]
+   • Fail-Closed Firewall (table inet dmz_guard in prerouting): erlaubt nur TCP 443 zu Caddy
+   • Caddy (caddy:latest) terminiert TLS nativ (Let's Encrypt über dmz-01 + Tailscale-Zertifikate)
+   • AdGuard Home (IPv4 + ULA-IPv6 Split-DNS: *.rnet.at → 192.168.178.46 im Heimnetz)
+   • Docker Stack im isolierten proxy_net (172.30.0.0/16)
 ```
 
+* **Strikte Repo-Trennung:** System- & Server-Konfiguration liegt ausschließlich hier (`/opt/infrastructure`); User-Space-Konfigurationen (Hyprland, Zsh, Neovim, Desktop) liegen im separaten Dotfiles-Repository (`~/.dotfiles`).
+* **Zero-Leak Secret Management:** Keine Klartext-Secrets in Git. Alle Passwörter, Tokens (`SYSALERT_TG_BOT_TOKEN`, DB-Passwörter, OAuth-Credentials) liegen AES-256-verschlüsselt in `group_vars/nas/secrets.yml` (`ansible-vault`). WireGuard-Private-Keys werden lokal auf den jeweiligen Hosts erzeugt (`/etc/wireguard/wg-dmz.key`, `0600`) und verlassen den Host nie.
+
 ---
 
-## 🚀 Deployment & CI/CD Integration
+## 📦 Playbooks & Rollen
 
-This repository is designed to be executed both manually via the CLI and automatically via CI/CD pipelines (e.g., Ansible Semaphore).
+Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbooks `nas.yml` und `dmz.yml`:
 
-### Manual Execution (CLI)
+### NAS-Infrastruktur (`nas.yml` → Host `nas-01`)
+* **`nas_base`** (`tags: base, nas`): Debian-13-Basis, Docker CE + NVIDIA Container Toolkit im **CDI-Modus**, `fail2ban`, `rclone`, nativer HDD-Standby (`force_spindown_time = 240` in `/etc/hdparm.conf`), Zsh-Umgebung.
+* **`nas_storage`** (`tags: storage, nas`): Btrfs-Subvolumes auf NVMe (`LABEL=NAS-SSD`) & 3TB WD Red (`LABEL=HDD-01`), MergerFS-Pool (`/lib/immich`), Snapper-Konfigurationen (SSD mit Timeline, HDD ohne Timeline für ungestörten Standby).
+* **`nas_backups`** (`tags: backups, nas`):
+  * Nächtliche Pre-Snapshot-DB-Dumps (`pg_dumpall | zstd` & `sqlite3 .backup`), 1:1 SSD→HDD Snapshot-Spiegelung und HDD-Snapshots (`nas_local_snapshot_sync.sh`, 02:00 Uhr).
+  * Event-basierte Restic-Cloud-Backups nach Google Drive (`nas_cloud_sync.sh` für `nas` & `homeserver`, Retention mit `--group-by host,tags`).
+  * Immich SSD→HDD Tiering (`immich-mover.sh`).
+  * Prometheus Textfile-Metriken (`/var/lib/node_exporter/textfile_collector/`) für **Backup-Status/Alter** sowie **standby-sichere HDD-01 Drehzahl/Status-Erfassung** (`hdd-state-metrics.timer` via `hdparm -C`, weckt die Platte nicht auf).
+* **`nas_dmz_tunnel`** (`tags: dmz_tunnel, nas`): Ausgehender WireGuard-Tunnel (`wg-dmz`, `10.99.0.2/30`) zu `dmz-01` mit fail-closed `nftables`-Isolation (`table inet dmz_guard` via `PreUp`), die jeglichen Traffic von `dmz-01` außer `TCP 443` bereits vor Routing/Docker-NAT verwirft.
+* **`nas_docker`** (`tags: docker, nas`): Provisioniert sämtliche Container, Netzwerke, Grafana-Dashboards & Telegram-Alert-Regeln unter `/opt/docker/`.
 
+### DMZ-Edge-Infrastruktur (`dmz.yml` → Host `dmz-01`)
+* **`dmz_edge`** (`tags: dmz, edge`): Provisioniert und härtet den Netcup Debian-13-VPS komplett von Grund auf: Admin-User `kevin` (`NOPASSWD` sudo, Key-only SSH, `PermitRootLogin no`, `AllowAgentForwarding no`), 1-GiB-Swapfile, TCP-BBR + 32-MiB-Buffer (`ip_forward = 0`), `unattended-upgrades`, `nftables` Default-Drop, **CrowdSec + `nftables` Firewall Bouncer**, Kernel-WireGuard (`10.99.0.1/30`), **HAProxy 3.0** L4-SNI-Whitelist (`send-proxy-v2`) und WireGuard-interne Prometheus-Exporter (`node-exporter`, HAProxy, CrowdSec).
+
+---
+
+## 🚀 Verwaltete Services (`nas-01`)
+
+| Service | Container | Endpunkt / Zugriff | Zweck & Besonderheiten |
+| :--- | :--- | :--- | :--- |
+| **Caddy** | `caddy` (`caddy:latest`) | `80/443`, Tailscale `:3000–3003, :9090` | Reverse Proxy (`proxy_protocol` für `10.99.0.1/32`, `protocols h1 h2`), natives Let's Encrypt & Tailscale TLS. |
+| **Immich** | `immich_server`, `immich_machine_learning`, `immich_postgres`, `immich_redis` | `https://immich.rnet.at` | Foto-/Video-Backup (unbegrenzte Uploads über `dmz-01` & Gigabit-LAN via Split-DNS), CUDA-ML auf GTX 1070 Ti. |
+| **Paperless-ngx** | `paperless_webserver`, `paperless_db`, `paperless_redis` | `https://docs.rnet.at` | Dokumentenmanagement & OCR (OAuth Google/MS, Media auf `/mnt/HDD-01/paperless`, Embeddings via Ollama). |
+| **Ollama** | `ollama` (`ollama:0.2.8`) | `127.0.0.1:11434` / `proxy_net` | Lokale GPU-Embeddings (`mxbai-embed-large`) für Paperless auf GTX 1070 Ti. |
+| **Vaultwarden** | `vaultwarden` | `https://vault.rnet.at` | Bitwarden-kompatibler Passwort-Manager (`SIGNUPS_ALLOWED=false`). |
+| **Home Assistant** | `homeassistant`, `matter-server` | `https://ha.rnet.at`, Matter `:3003` | Smart Home (`network_mode: host`, Port `8122`, Google Assistant & Matter/Thread). |
+| **AdGuard Home** | `adguard` | DNS `53/tcp+udp`, UI `:3002` (Tailscale) | Lokaler DNS-/Ad-Blocker & Split-DNS (`*.rnet.at → 192.168.178.46`, per IPv4 + ULA-IPv6 in FritzBox verteilt). |
+| **Semaphore UI** | `semaphore`, `semaphore-db` | `:3000` (Tailscale) | Ansible Web-UI mit Telegram-Benachrichtigungen (`@sysalert_01_bot`). |
+| **Monitoring** | `prometheus`, `grafana`, `node-exporter-nas`, `nvidia-gpu-exporter`, `cadvisor` | Grafana `:3001`, Prometheus `:9090` (Tailscale) | Provisionierte Dashboards (`NAS-01` inkl. GPU, Container, Backups, HDD-RPM & `DMZ-01` inkl. HAProxy & CrowdSec) + Telegram-Alerting. |
+
+---
+
+## 🔔 Monitoring & Alarmierung (`@sysalert_01_bot`)
+
+* **Grafana Dashboards** (provisioniert in `roles/nas_docker/files/grafana/dashboards/`):
+  * `nas-overview.json`: Host-Ressourcen, CPU/NVMe-Temp, GTX 1070 Ti (Load, Temp, Watt, VRAM), Top-10 Docker-Container (RAM/CPU), Backup-Status & Alter, HDD-01 Drehzahl/Standby-Verlauf (`0 RPM` / `5400 RPM`).
+  * `dmz-overview.json`: DMZ-Status, aktive CrowdSec-Bans & Alerts, HAProxy HTTPS-Sessions & geblockte SNI-Scans, Public vs. WireGuard-Traffic, VPS-Ressourcen.
+* **Grafana Telegram-Alarme** (provisioniert unter `/opt/docker/grafana/provisioning/alerting/`):
+  * Backup fehlgeschlagen (`nas_backup_last_status < 1`)
+  * Nächtliches NAS-Backup überfällig (`> 27 h` für `nas_local_sync` & `cloud_nas`)
+  * `dmz-01` / WireGuard-Tunnel offline (`> 2 min`)
+  * Speicherplatz kritisch (`> 90 %` auf SSD `/` oder HDD `/mnt/HDD-01`)
+* **Semaphore UI:** Sendet Task-Status inkl. direktem Link (`SEMAPHORE_WEB_ROOT`) an Telegram.
+
+---
+
+## 🛠️ Betrieb, CLI & Semaphore
+
+### Voraussetzungen (Bootstrap auf neuer Hardware)
+1. **Ansible Collections:** `ansible-galaxy collection install -r requirements.yml`
+2. **Frischer `dmz-01` Bootstrap (einmalig als `root`):**
+   ```bash
+   ansible-playbook dmz.yml -e ansible_user=root
+   ```
+   Anschließend den neuen WireGuard Public Key (`/etc/wireguard/wg-dmz.pub`) in `group_vars/all/dmz_tunnel.yml` eintragen.
+3. **Secrets verwalten (Ansible Vault):**
+   ```bash
+   ansible-vault edit group_vars/nas/secrets.yml
+   ```
+
+### Häufige Kommandos (CLI & Semaphore-Tags)
 ```bash
-# Execute the full infrastructure deployment (without automatic dist-upgrade or image pulls)
-ansible-playbook site.yml -i inventory.ini --ask-vault-pass --ask-become-pass
+# DMZ-01 Sollzustand prüfen (braucht kein Vault-Passwort)
+ansible-playbook dmz.yml
 
-# Execute granular updates using tags (e.g., only update Docker configurations)
-ansible-playbook nas.yml -i inventory.ini --ask-vault-pass --ask-become-pass --tags docker
+# DMZ-01 inkl. vollständigem apt dist-upgrade
+ansible-playbook dmz.yml --tags dmz,system_upgrade
 
-# Explicitly pull new container images or run full apt dist-upgrade
-ansible-playbook nas.yml -i inventory.ini --ask-vault-pass --ask-become-pass --tags docker,pull_images
-ansible-playbook nas.yml -i inventory.ini --ask-vault-pass --ask-become-pass --tags base,system_upgrade
+# NAS-01 Sollzustand prüfen (ohne dist-upgrade & ohne Image-Pulls)
+ansible-playbook nas.yml --ask-vault-pass
+
+# NAS-01 inkl. apt dist-upgrade (in Semaphore: Tags "nas" + "system_upgrade")
+ansible-playbook nas.yml --ask-vault-pass --tags nas,system_upgrade
+
+# Nur Docker-Stacks aktualisieren & neue Images pullen (in Semaphore: Tags "docker" + "pull_images")
+ansible-playbook nas.yml --ask-vault-pass --tags docker,pull_images
 ```
 
-### Semaphore (CI/CD) Integration
-When integrating with an automation UI like Semaphore:
-1. Define a Key Store Credential for the **Vault Password** and **SSH Key / Become Password**.
-2. Link this repository.
-3. Create Task Templates pointing to `nas.yml` or `dmz.yml`. Use `--tags docker` (note: Semaphore automatically protects itself unless `infrastructure_only` is passed).
+> **Hinweis zu Semaphore Task-Templates:**
+> Da `apt dist-upgrade` in `nas_base` und `dmz_edge` durch das Tag `never` geschützt ist, müssen in Semaphore für System-Updates jeweils **beide** Tags gesetzt sein (`nas` + `system_upgrade` bzw. `dmz` + `system_upgrade`). Semaphore startet sich selbst nur bei explizitem Tag `infrastructure_only` neu, um laufende Tasks nicht abzubrechen.
+
+---
+
+## ⚠️ Wichtige technische Fallstricke
+
+1. **Ollama Version-Pinning (`0.2.8`):** Bewusst für die Pascal GTX 1070 Ti (Compute 6.1, Debian-Treiber 550) gepinnt. Neuere Versionen (`0.40+`) verlangen CUDA 13 / Treiber `>= 570` und fallen auf CPU zurück.
+2. **NVIDIA CDI Runtime (`nas-01`):** `mode = "cdi"` in `/etc/nvidia-container-runtime/config.toml` + `/etc/cdi/nvidia.yaml` verhindert, dass laufende Container nach einem `systemctl daemon-reload` den GPU-Zugriff verlieren.
+3. **Nativer HDD-Standby (`WD30EFRX`):** Debian ignoriert `spindown_time` ohne APM-Flag (Debian Bug #758988); daher zwingend `force_spindown_time = 240` in `/etc/hdparm.conf` nutzen – keine manuellen `hdparm -y`-Skripte.
+4. **Restic Retention (`--group-by host,tags`):** Zwingend erforderlich, da die Btrfs-Snapshot-Pfade täglich neue IDs haben.
+5. **Semaphore UI Upgrades:** Nicht auf ältere Zwischenversionen downgraden (DB-Schema-Migrationen).

@@ -1,0 +1,306 @@
+---
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Upgrade system packages (manual only via --tags system_upgrade)
+  ansible.builtin.apt:
+    upgrade: dist
+  tags: [ system_upgrade, never ]
+
+- name: Install essential DMZ base, WireGuard, firewall, and HAProxy packages
+  ansible.builtin.apt:
+    name:
+      - curl
+      - wget
+      - gpg
+      - ca-certificates
+      - python3-debian
+      - vim
+      - btop
+      - tmux
+      - jq
+      - sudo
+      - nftables
+      - wireguard-tools
+      - haproxy
+      - unattended-upgrades
+      - apt-listchanges
+      - zsh
+      - fzf
+      - zoxide
+      - zsh-autosuggestions
+      - zsh-syntax-highlighting
+    state: present
+
+- name: Set DMZ hostname
+  ansible.builtin.hostname:
+    name: "{{ dmz_hostname }}"
+
+- name: Configure /etc/hosts cleanly for dmz-01
+  ansible.builtin.copy:
+    dest: /etc/hosts
+    content: |
+      127.0.0.1	localhost
+      127.0.1.1	{{ dmz_hostname }}.rnet.at {{ dmz_hostname }}
+      {{ dmz_public_ipv4 }}	{{ dmz_hostname }}.rnet.at {{ dmz_hostname }}
+
+      ::1	localhost ip6-localhost ip6-loopback
+      ff02::1	ip6-allnodes
+      ff02::2	ip6-allrouters
+      {{ dmz_public_ipv6 }}	{{ dmz_hostname }}.rnet.at {{ dmz_hostname }}
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Ensure admin user kevin exists
+  ansible.builtin.user:
+    name: kevin
+    groups: sudo
+    append: yes
+    shell: /usr/bin/zsh
+    create_home: yes
+    state: present
+
+- name: Deploy SSH authorized_keys for kevin
+  ansible.posix.authorized_key:
+    user: kevin
+    key: "{{ admin_ssh_pubkey }}"
+    state: present
+    exclusive: yes
+
+- name: Grant passwordless sudo to kevin
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/kevin
+    content: "kevin ALL=(ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: root
+    mode: '0440'
+    validate: '/usr/sbin/visudo -cf %s'
+
+- name: Deploy .zshrc for kevin
+  ansible.builtin.template:
+    src: zshrc.j2
+    dest: /home/kevin/.zshrc
+    owner: kevin
+    group: kevin
+    mode: '0644'
+
+- name: Harden OpenSSH daemon configuration
+  ansible.builtin.template:
+    src: 10-ssh-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    owner: root
+    group: root
+    mode: '0644'
+    validate: '/usr/sbin/sshd -t -f %s'
+  notify: Reload ssh
+
+- name: Check if 1 GiB /swapfile exists
+  ansible.builtin.stat:
+    path: /swapfile
+  register: swapfile_stat
+
+- name: Allocate and initialize 1 GiB /swapfile
+  ansible.builtin.shell: |
+    set -euo pipefail
+    dd if=/dev/zero of=/swapfile bs=1M count=1024 status=none
+    chmod 0600 /swapfile
+    mkswap /swapfile
+  args:
+    executable: /bin/bash
+  when: not swapfile_stat.stat.exists
+
+- name: Ensure /swapfile permissions are 0600
+  ansible.builtin.file:
+    path: /swapfile
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Persist /swapfile in /etc/fstab
+  ansible.posix.mount:
+    name: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    passno: 0
+    dump: 0
+    state: present
+
+- name: Check active swap devices
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: active_swaps
+  changed_when: false
+
+- name: Activate /swapfile if not active
+  ansible.builtin.command: swapon /swapfile
+  when: "'/swapfile' not in active_swaps.stdout"
+
+- name: Ensure tcp_bbr kernel module is loaded and persisted across reboots
+  community.general.modprobe:
+    name: tcp_bbr
+    state: present
+    persistent: present
+
+- name: Deploy kernel TCP BBR, 32 MiB socket buffers, and network hardening sysctls
+  ansible.builtin.template:
+    src: 99-dmz-tuning.conf.j2
+    dest: /etc/sysctl.d/99-dmz-tuning.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload sysctl
+
+- name: Check active TCP congestion control algorithm
+  ansible.builtin.command: cat /proc/sys/net/ipv4/tcp_congestion_control
+  register: active_tcp_cc
+  changed_when: false
+
+- name: Apply sysctl settings immediately if BBR is not yet active
+  ansible.builtin.command: /usr/sbin/sysctl --system
+  when: active_tcp_cc.stdout.strip() != 'bbr'
+
+- name: Enable automatic security updates (unattended-upgrades)
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Deploy nftables DMZ firewall ruleset
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: '0700'
+    validate: '/usr/sbin/nft -c -f %s'
+  notify: Reload nftables
+
+- name: Ensure nftables service is enabled and started
+  ansible.builtin.systemd:
+    name: nftables
+    enabled: yes
+    state: started
+
+- name: Ensure /etc/apt/keyrings directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Add CrowdSec official GPG key
+  ansible.builtin.get_url:
+    url: https://packagecloud.io/crowdsec/crowdsec/gpgkey
+    dest: /etc/apt/keyrings/crowdsec.asc
+    mode: '0644'
+
+- name: Add CrowdSec official repository
+  ansible.builtin.deb822_repository:
+    name: crowdsec
+    types: [deb]
+    uris: https://packagecloud.io/crowdsec/crowdsec/any/
+    suites: ["any"]
+    components: [main]
+    signed_by: /etc/apt/keyrings/crowdsec.asc
+    state: present
+  register: crowdsec_repo
+
+- name: Install CrowdSec Security Engine
+  ansible.builtin.apt:
+    name: crowdsec
+    state: present
+    update_cache: "{{ crowdsec_repo.changed }}"
+
+- name: Ensure CrowdSec LAPI service is running before installing bouncer
+  ansible.builtin.systemd:
+    name: crowdsec
+    enabled: yes
+    state: started
+
+- name: Install CrowdSec nftables Firewall Bouncer
+  ansible.builtin.apt:
+    name: crowdsec-firewall-bouncer-nftables
+    state: present
+
+- name: Ensure CrowdSec nftables Firewall Bouncer is enabled and started
+  ansible.builtin.systemd:
+    name: crowdsec-firewall-bouncer
+    enabled: yes
+    state: started
+
+- name: Install CrowdSec HAProxy collection
+  ansible.builtin.command: cscli collections install crowdsecurity/haproxy
+  args:
+    creates: /etc/crowdsec/collections/haproxy.yaml
+  notify: Reload crowdsec
+
+- name: Ensure /etc/wireguard directory exists with strict permissions
+  ansible.builtin.file:
+    path: /etc/wireguard
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Generate WireGuard keypair locally on dmz-01 (never leaves host)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    wg genkey | tee /etc/wireguard/{{ dmz_wg_interface }}.key | wg pubkey > /etc/wireguard/{{ dmz_wg_interface }}.pub
+    chmod 0644 /etc/wireguard/{{ dmz_wg_interface }}.pub
+  args:
+    executable: /bin/bash
+    creates: "/etc/wireguard/{{ dmz_wg_interface }}.key"
+
+- name: Read local WireGuard private key
+  ansible.builtin.slurp:
+    src: "/etc/wireguard/{{ dmz_wg_interface }}.key"
+  register: dmz_wg_privkey_raw
+  no_log: true
+
+- name: Deploy WireGuard interface configuration ({{ dmz_wg_interface }})
+  ansible.builtin.template:
+    src: wg-dmz.conf.j2
+    dest: "/etc/wireguard/{{ dmz_wg_interface }}.conf"
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  notify: Restart wg-dmz
+
+- name: Enable and start WireGuard tunnel ({{ dmz_wg_interface }})
+  ansible.builtin.systemd:
+    name: "wg-quick@{{ dmz_wg_interface }}"
+    enabled: yes
+    state: started
+
+- name: Ensure /run/haproxy runtime directory exists before config validation
+  ansible.builtin.file:
+    path: /run/haproxy
+    state: directory
+    owner: haproxy
+    group: haproxy
+    mode: '2775'
+
+- name: Deploy HAProxy Layer-4 SNI Passthrough configuration
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    owner: root
+    group: root
+    mode: '0644'
+    validate: '/usr/sbin/haproxy -c -f %s'
+  notify: Reload haproxy
+
+- name: Enable and start HAProxy service
+  ansible.builtin.systemd:
+    name: haproxy
+    enabled: yes
+    state: started

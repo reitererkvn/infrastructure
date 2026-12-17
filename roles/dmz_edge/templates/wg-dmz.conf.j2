@@ -1,0 +1,13 @@
+# Managed by Ansible (dmz_edge)
+[Interface]
+Address = {{ dmz_wg_server_ip }}/{{ dmz_wg_cidr }}
+ListenPort = {{ dmz_wg_port }}
+MTU = {{ dmz_wg_mtu }}
+PrivateKey = {{ (dmz_wg_privkey_raw.content | b64decode).strip() }}
+{% if dmz_wg_nas_pubkey | length > 0 %}
+
+[Peer]
+# nas-01 (outbound initiator behind NAT)
+PublicKey = {{ dmz_wg_nas_pubkey }}
+AllowedIPs = {{ dmz_wg_nas_ip }}/32
+{% endif %}

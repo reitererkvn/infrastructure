@@ -6,4 +6,5 @@
     - { role: nas_base, tags: ['base', 'nas'] }
     - { role: nas_storage, tags: ['storage', 'nas'] }
     - { role: nas_backups, tags: ['backups', 'nas'] }
+    - { role: nas_dmz_tunnel, tags: ['dmz_tunnel', 'nas'] }
     - { role: nas_docker, tags: ['docker', 'nas'] }

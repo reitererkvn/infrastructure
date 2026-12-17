@@ -1,3 +1,17 @@
+{
+    servers :443 {
+        protocols h1 h2
+        listener_wrappers {
+            proxy_protocol {
+                timeout 5s
+                allow 10.99.0.1/32
+                fallback_policy skip
+            }
+            tls
+        }
+    }
+}
+
 # Semaphore (Ansible UI)
 nas-01.taildfad90.ts.net:3000 {
     tls {

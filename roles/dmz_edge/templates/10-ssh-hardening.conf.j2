@@ -1,0 +1,15 @@
+# Managed by Ansible (dmz_edge)
+# SSH Hardening for exposed DMZ Edge node
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+X11Forwarding no
+AllowAgentForwarding no
+AllowTcpForwarding no
+PermitTunnel no
+MaxAuthTries 3
+ClientAliveInterval 60
+ClientAliveCountMax 3
+AllowUsers kevin

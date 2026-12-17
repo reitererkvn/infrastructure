@@ -1,0 +1,58 @@
+---
+- name: Install WireGuard and nftables packages on NAS
+  ansible.builtin.apt:
+    name:
+      - wireguard-tools
+      - nftables
+    state: present
+
+- name: Ensure /etc/wireguard directory exists with strict permissions
+  ansible.builtin.file:
+    path: /etc/wireguard
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Generate WireGuard keypair locally on nas-01 (never leaves host)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    wg genkey | tee /etc/wireguard/{{ dmz_wg_interface }}.key | wg pubkey > /etc/wireguard/{{ dmz_wg_interface }}.pub
+    chmod 0644 /etc/wireguard/{{ dmz_wg_interface }}.pub
+  args:
+    executable: /bin/bash
+    creates: "/etc/wireguard/{{ dmz_wg_interface }}.key"
+
+- name: Read local WireGuard private key on nas-01
+  ansible.builtin.slurp:
+    src: "/etc/wireguard/{{ dmz_wg_interface }}.key"
+  register: nas_wg_privkey_raw
+  no_log: true
+
+- name: Deploy fail-closed nftables DMZ guard ruleset
+  ansible.builtin.template:
+    src: nftables-dmz-guard.nft.j2
+    dest: /etc/wireguard/nftables-dmz-guard.nft
+    owner: root
+    group: root
+    mode: '0700'
+    validate: '/usr/sbin/nft -c -f %s'
+  notify: Reload dmz_guard nftables
+
+- name: Deploy WireGuard client configuration ({{ dmz_wg_interface }})
+  ansible.builtin.template:
+    src: wg-dmz.conf.j2
+    dest: "/etc/wireguard/{{ dmz_wg_interface }}.conf"
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  notify: Restart wg-dmz
+
+- name: Enable and start WireGuard tunnel ({{ dmz_wg_interface }})
+  ansible.builtin.systemd:
+    name: "wg-quick@{{ dmz_wg_interface }}"
+    enabled: yes
+    state: started
+  when: dmz_wg_server_pubkey | length > 0

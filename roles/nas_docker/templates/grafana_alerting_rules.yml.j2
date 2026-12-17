@@ -34,14 +34,18 @@ groups:
                   operator:
                     type: and
                   query:
-                    datasourceUid: __expr__
-                    refId: A
+                    params:
+                      - C
                   reducer:
+                    params: []
                     type: last
                   type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
               expression: A
               refId: C
-              type: classic_conditions
+              type: threshold
         noDataState: OK
         execErrorState: Alerting
         for: 1m
@@ -78,14 +82,18 @@ groups:
                   operator:
                     type: and
                   query:
-                    datasourceUid: __expr__
-                    refId: A
+                    params:
+                      - C
                   reducer:
+                    params: []
                     type: last
                   type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
               expression: A
               refId: C
-              type: classic_conditions
+              type: threshold
         noDataState: OK
         execErrorState: Alerting
         for: 5m
@@ -122,14 +130,18 @@ groups:
                   operator:
                     type: and
                   query:
-                    datasourceUid: __expr__
-                    refId: A
+                    params:
+                      - C
                   reducer:
+                    params: []
                     type: last
                   type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
               expression: A
               refId: C
-              type: classic_conditions
+              type: threshold
         noDataState: Alerting
         execErrorState: Alerting
         for: 2m
@@ -166,14 +178,18 @@ groups:
                   operator:
                     type: and
                   query:
-                    datasourceUid: __expr__
-                    refId: A
+                    params:
+                      - C
                   reducer:
+                    params: []
                     type: last
                   type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
               expression: A
               refId: C
-              type: classic_conditions
+              type: threshold
         noDataState: OK
         execErrorState: Alerting
         for: 5m

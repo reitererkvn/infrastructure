@@ -69,7 +69,7 @@
     key: "{{ item }}"
     state: present
     exclusive: true
-    loop: "{{ admin_ssh_pubkeys }}"
+  loop: "{{ admin_ssh_pubkeys }}"
 
 - name: Grant passwordless sudo to kevin
   ansible.builtin.copy:

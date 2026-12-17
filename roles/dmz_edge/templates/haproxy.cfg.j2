@@ -59,3 +59,16 @@ backend be_nas_caddy
     mode tcp
     option srvtcpka
     server nas_caddy {{ dmz_wg_nas_ip }}:443 send-proxy-v2
+
+frontend fe_metrics
+    bind {{ dmz_wg_server_ip }}:8405
+    mode http
+    option dontlog-normal
+    http-request use-service prometheus-exporter if { path /metrics }
+    http-request deny unless { path /crowdsec-metrics }
+    use_backend be_crowdsec_metrics if { path /crowdsec-metrics }
+
+backend be_crowdsec_metrics
+    mode http
+    http-request set-path /metrics
+    server crowdsec_local 127.0.0.1:6060

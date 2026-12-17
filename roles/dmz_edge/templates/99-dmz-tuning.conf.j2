@@ -22,6 +22,9 @@ net.ipv4.tcp_mtu_probing = 1
 net.ipv4.ip_forward = 0
 net.ipv6.conf.all.forwarding = 0
 
+# Allow HAProxy and node_exporter to bind to 10.99.0.1 at boot before wg-dmz finishes initializing
+net.ipv4.ip_nonlocal_bind = 1
+
 # Network stack hardening
 net.ipv4.tcp_syncookies = 1
 net.ipv4.conf.all.rp_filter = 1

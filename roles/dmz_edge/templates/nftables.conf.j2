@@ -37,6 +37,9 @@ table inet filter {
 
         # WireGuard Point-to-Point tunnel from nas-01
         udp dport {{ dmz_wg_port }} accept
+
+        # Prometheus metrics scraping strictly from nas-01 over WireGuard tunnel
+        iifname "{{ dmz_wg_interface }}" ip saddr {{ dmz_wg_nas_ip }} tcp dport { 8405, 9100 } accept
     }
 
     chain forward {

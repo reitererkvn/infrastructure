@@ -31,7 +31,7 @@ The infrastructure is orchestrated from a single master playbook (`site.yml`) ma
 *   **`nas_base`**: Bootstraps the core OS, configures DNS (`resolv.conf`), official Docker & NVIDIA repositories, `fail2ban`, `hdparm` spindown, and deploys a cross-platform Zsh environment.
 *   **`nas_backups`**: Deploys multi-tiered backup strategies. Orchestrates transactional DB dumps (`pg_dumpall`, `sqlite3`), local BTRFS snapshot sync, cloud synchronization via Restic/Rclone, and SSD-to-HDD Immich tiering (`immich-mover.sh`).
 *   **`nas_dmz_tunnel`**: Establishes the outbound Point-to-Point WireGuard tunnel (`wg-dmz`, `10.99.0.2/30`) to `dmz-01` with fail-closed `nftables` `prerouting` isolation (permitting strictly TCP 443 to Caddy and blocking all lateral DMZ-to-LAN traffic).
-*   **`nas_docker`**: Deploys the self-hosted application stack (Paperless-ngx, Ollama, Home Assistant + Matter, Prometheus, Grafana, Immich, Vaultwarden, AdGuard, Caddy, Cloudflared, Semaphore). Dynamically templates `docker-compose.yml` files and securely injects credentials at runtime.
+*   **`nas_docker`**: Deploys the self-hosted application stack (Paperless-ngx, Ollama, Home Assistant + Matter, Prometheus, Grafana, Immich, Vaultwarden, AdGuard, Caddy, Semaphore). Dynamically templates `docker-compose.yml` files and securely injects credentials at runtime.
 
 ### DMZ Edge Infrastructure (`dmz`)
 

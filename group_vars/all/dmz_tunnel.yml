@@ -1,0 +1,25 @@
+---
+# Non-secret DMZ Edge & WireGuard Point-to-Point Tunnel Topology
+# Private keys never leave their respective hosts (/etc/wireguard/wg-dmz.key, 0600).
+dmz_hostname: "dmz-01"
+dmz_public_ipv4: "62.83.187.58"
+dmz_public_ipv6: "2a03:4000:27:1a54:805:8cff:fe33:e0ab"
+
+dmz_wg_interface: "wg-dmz"
+dmz_wg_port: 51820
+dmz_wg_mtu: 1400
+dmz_wg_server_ip: "10.99.0.1"
+dmz_wg_nas_ip: "10.99.0.2"
+dmz_wg_cidr: "30"
+
+dmz_allowed_sni_hosts:
+  - ha.rnet.at
+  - immich.rnet.at
+  - vault.rnet.at
+  - docs.rnet.at
+
+admin_ssh_pubkey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILYy9YqQX86CfICNtiRf6t1tjU/QCv8jN4+BMVcOrmF1 kevin@homeserver"
+
+# Populated once hosts generate their /etc/wireguard/wg-dmz.pub keys
+dmz_wg_server_pubkey: "VF3AEIKMrYfsbJ94YdrMqmwmvy8b2dcLx/JI03ZHPxU="
+dmz_wg_nas_pubkey: "R43G5p2NNRvMeTE4DOkjlJnlzM+miu/k1PrDgjuVURg="

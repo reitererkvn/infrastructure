@@ -1,0 +1,26 @@
+---
+- name: Reload ssh
+  ansible.builtin.systemd:
+    name: ssh
+    state: reloaded
+
+- name: Reload sysctl
+  ansible.builtin.command: /usr/sbin/sysctl --system
+
+- name: Reload nftables
+  ansible.builtin.command: nft -f /etc/nftables.conf
+
+- name: Restart wg-dmz
+  ansible.builtin.systemd:
+    name: "wg-quick@{{ dmz_wg_interface }}"
+    state: restarted
+
+- name: Reload haproxy
+  ansible.builtin.systemd:
+    name: haproxy
+    state: reloaded
+
+- name: Reload crowdsec
+  ansible.builtin.systemd:
+    name: crowdsec
+    state: reloaded

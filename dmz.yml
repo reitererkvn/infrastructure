@@ -1,0 +1,6 @@
+---
+- name: DMZ Edge Infrastructure (Netcup VPS)
+  hosts: dmz
+  become: yes
+  roles:
+    - { role: dmz_edge, tags: ['dmz', 'edge'] }

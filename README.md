@@ -12,6 +12,7 @@ The infrastructure is orchestrated from a single master playbook (`site.yml`) ma
 
 *   **Desktop Node (`desktops`)**: High-performance workstation running CachyOS (Arch Linux).
 *   **Storage Node (`nas`)**: Debian-based server handling containerized workloads, automated backups, and file storage.
+*   **DMZ Edge Node (`dmz`)**: Exposed Debian 13 VPS (`dmz-01` at Netcup) providing Zero-Knowledge Layer-4 TLS/SNI passthrough (HAProxy + PROXY protocol v2 + CrowdSec + TCP BBR) into `nas-01` over an outbound-initiated Point-to-Point WireGuard tunnel (`10.99.0.0/30`).
 
 ## 🎯 Design Principles
 
@@ -29,7 +30,12 @@ The infrastructure is orchestrated from a single master playbook (`site.yml`) ma
 *   **`nas_storage`**: Automates BTRFS subvolume creation (SSD & HDD), MergerFS pooling (`/lib/immich`), and configures Snapper for automated snapshots.
 *   **`nas_base`**: Bootstraps the core OS, configures DNS (`resolv.conf`), official Docker & NVIDIA repositories, `fail2ban`, `hdparm` spindown, and deploys a cross-platform Zsh environment.
 *   **`nas_backups`**: Deploys multi-tiered backup strategies. Orchestrates transactional DB dumps (`pg_dumpall`, `sqlite3`), local BTRFS snapshot sync, cloud synchronization via Restic/Rclone, and SSD-to-HDD Immich tiering (`immich-mover.sh`).
+*   **`nas_dmz_tunnel`**: Establishes the outbound Point-to-Point WireGuard tunnel (`wg-dmz`, `10.99.0.2/30`) to `dmz-01` with fail-closed `nftables` `prerouting` isolation (permitting strictly TCP 443 to Caddy and blocking all lateral DMZ-to-LAN traffic).
 *   **`nas_docker`**: Deploys the self-hosted application stack (Paperless-ngx, Ollama, Home Assistant + Matter, Prometheus, Grafana, Immich, Vaultwarden, AdGuard, Caddy, Cloudflared, Semaphore). Dynamically templates `docker-compose.yml` files and securely injects credentials at runtime.
+
+### DMZ Edge Infrastructure (`dmz`)
+
+*   **`dmz_edge`**: Provisions and hardens the Netcup Debian 13 edge VPS (`dmz-01`) via `dmz.yml`: key-only SSH hardening, 1 GiB swap, TCP BBR + 32 MiB socket buffers, `nftables` default-drop firewall, CrowdSec + `nftables` firewall bouncer, Kernel WireGuard (`10.99.0.1/30`), and HAProxy 3.0 Layer-4 SNI whitelist passthrough (`send-proxy-v2`).
 
 ### Desktop Infrastructure (`desktops`)
 

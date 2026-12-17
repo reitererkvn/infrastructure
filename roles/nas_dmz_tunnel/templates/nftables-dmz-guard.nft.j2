@@ -1,0 +1,30 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible (nas_dmz_tunnel)
+# Fail-closed DMZ isolation for WireGuard interface {{ dmz_wg_interface }}.
+# Runs in prerouting (priority mangle, -150) BEFORE routing and BEFORE Docker dstnat (-100),
+# blocking all inbound packets from dmz-01 except TCP 443 (Caddy) and rate-limited ICMP echo.
+
+table inet dmz_guard
+delete table inet dmz_guard
+
+table inet dmz_guard {
+    chain prerouting {
+        type filter hook prerouting priority mangle; policy accept;
+
+        iifname != "{{ dmz_wg_interface }}" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        ip saddr {{ dmz_wg_server_ip }} ip daddr {{ dmz_wg_nas_ip }} icmp type echo-request limit rate 5/second accept
+        ip saddr {{ dmz_wg_server_ip }} ip daddr {{ dmz_wg_nas_ip }} tcp dport 443 accept
+
+        drop
+    }
+
+    chain forward_mss {
+        type filter hook forward priority mangle; policy accept;
+
+        iifname "{{ dmz_wg_interface }}" tcp flags syn tcp option maxseg size set rt mtu
+        oifname "{{ dmz_wg_interface }}" tcp flags syn tcp option maxseg size set rt mtu
+    }
+}

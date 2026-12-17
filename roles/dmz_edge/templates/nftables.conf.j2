@@ -1,0 +1,49 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible (dmz_edge)
+# Manages only 'table inet filter' so CrowdSec's nftables bouncer tables remain untouched on reload.
+
+table inet filter
+delete table inet filter
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # Essential ICMPv4 & ICMPv6 (PMTUD, IPv6 NDP, rate-limited ping)
+        ip protocol icmp icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+        ip protocol icmp icmp type echo-request limit rate 10/second accept
+
+        ip6 nexthdr ipv6-icmp icmpv6 type {
+            destination-unreachable,
+            packet-too-big,
+            time-exceeded,
+            parameter-problem,
+            nd-router-solicit,
+            nd-router-advert,
+            nd-neighbor-solicit,
+            nd-neighbor-advert
+        } accept
+        ip6 nexthdr ipv6-icmp icmpv6 type echo-request limit rate 10/second accept
+
+        # SSH administration (key-only + CrowdSec protected)
+        tcp dport 22 accept
+
+        # Public HTTP (301 HTTPS redirect) and HTTPS (L4 TLS/SNI passthrough)
+        tcp dport { 80, 443 } accept
+
+        # WireGuard Point-to-Point tunnel from nas-01
+        udp dport {{ dmz_wg_port }} accept
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}

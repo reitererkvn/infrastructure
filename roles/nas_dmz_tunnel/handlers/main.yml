@@ -1,0 +1,8 @@
+---
+- name: Reload dmz_guard nftables
+  ansible.builtin.command: /usr/sbin/nft -f /etc/wireguard/nftables-dmz-guard.nft
+
+- name: Restart wg-dmz
+  ansible.builtin.systemd:
+    name: "wg-quick@{{ dmz_wg_interface }}"
+    state: restarted

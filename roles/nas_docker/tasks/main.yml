@@ -59,6 +59,7 @@
     - { path: /opt/docker/prometheus, service: 'prometheus' }
     - { path: /opt/docker/prometheus/config, service: 'prometheus' }
     - { path: /opt/docker/prometheus/data, owner: '65534', recurse: true, service: 'prometheus' }
+    - { path: /var/lib/node_exporter/textfile_collector, service: 'prometheus' }
     - { path: /opt/docker/grafana, service: 'grafana' }
     - { path: /opt/docker/grafana/data, owner: '472', group: '472', recurse: true, service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning, service: 'grafana' }

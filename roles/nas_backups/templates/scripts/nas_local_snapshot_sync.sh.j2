@@ -8,7 +8,42 @@ set -uo pipefail
 
 DEST_BASE="/mnt/HDD-01/backups/nas"
 TRIGGER_DIR="/var/lib/nas-sync-triggers"
+METRICS_DIR="/var/lib/node_exporter/textfile_collector"
+START_TIME=$(date +%s)
 ERRORS=0
+
+write_backup_metrics() {
+    local status=$1
+    local now end_dur prev_success=0
+    now=$(date +%s)
+    end_dur=$((now - START_TIME))
+    sudo mkdir -p "$METRICS_DIR"
+    local target="$METRICS_DIR/backup_nas_local_sync.prom"
+    if [ "$status" -eq 1 ]; then
+        prev_success="$now"
+    elif [ -f "$target" ]; then
+        prev_success=$(awk '/^nas_backup_last_success_timestamp_seconds\{job="nas_local_sync"\}/ {print $2}' "$target" 2>/dev/null || echo 0)
+        prev_success=${prev_success:-0}
+    fi
+    sudo tee "${target}.tmp" >/dev/null <<EOF
+# HELP nas_backup_last_success_timestamp_seconds Unix timestamp of last successful backup run
+# TYPE nas_backup_last_success_timestamp_seconds gauge
+nas_backup_last_success_timestamp_seconds{job="nas_local_sync"} ${prev_success}
+# HELP nas_backup_last_run_timestamp_seconds Unix timestamp of last backup run
+# TYPE nas_backup_last_run_timestamp_seconds gauge
+nas_backup_last_run_timestamp_seconds{job="nas_local_sync"} ${now}
+# HELP nas_backup_last_status Status of last backup run (1=success, 0=failed)
+# TYPE nas_backup_last_status gauge
+nas_backup_last_status{job="nas_local_sync"} ${status}
+# HELP nas_backup_last_errors Number of errors in last backup run
+# TYPE nas_backup_last_errors gauge
+nas_backup_last_errors{job="nas_local_sync"} ${ERRORS}
+# HELP nas_backup_last_duration_seconds Duration of last backup run in seconds
+# TYPE nas_backup_last_duration_seconds gauge
+nas_backup_last_duration_seconds{job="nas_local_sync"} ${end_dur}
+EOF
+    sudo mv "${target}.tmp" "$target"
+}
 
 record_error() {
     echo "[FEHLER] $1" >&2
@@ -162,11 +197,15 @@ sudo snapper -c paperless-hdd create --cleanup-algorithm number --description "N
 # Schritt 4: Cloud-Backup nur bei fehlerfreiem Lauf triggern
 if [ "$ERRORS" -gt 0 ]; then
     echo "[FEHLER] Lokaler Snapshot-Sync mit $ERRORS Fehler(n) beendet! Cloud-Trigger wird übersprungen." >&2
+    write_backup_metrics 0
     exit 1
 fi
 
 echo "[+] Lokaler Sync abgeschlossen. Erstelle Trigger-Datei für Cloud-Backup (SSD-based)..."
 sudo mkdir -p "$TRIGGER_DIR" && sudo touch "$TRIGGER_DIR/nas_local_sync.done" || {
     echo "[FEHLER] Trigger-Datei konnte nicht aktualisiert werden." >&2
+    ERRORS=$((ERRORS + 1))
+    write_backup_metrics 0
     exit 1
 }
+write_backup_metrics 1

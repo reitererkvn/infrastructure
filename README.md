@@ -1,6 +1,6 @@
 # Infrastructure as Code (IaC) Automation Repository
 
-This repository contains the central Ansible Monorepo for automating and managing a hybrid infrastructure environment, consisting of a bare-metal desktop workstation (Arch/CachyOS) and a network-attached storage server (Debian).
+This repository contains the central Ansible Monorepo for automating and managing the server infrastructure, consisting of a network-attached storage server (`nas-01`) and an edge DMZ VPS (`dmz-01`).
 
 The primary goal of this repository is to ensure **100% reproducibility, idempotency, and security** across all system levels, adhering to modern DevOps and Infrastructure as Code (IaC) standards.
 
@@ -10,7 +10,6 @@ The primary goal of this repository is to ensure **100% reproducibility, idempot
 
 The infrastructure is orchestrated from a single master playbook (`site.yml`) mapping roles dynamically via `inventory.ini`.
 
-*   **Desktop Node (`desktops`)**: High-performance workstation running CachyOS (Arch Linux).
 *   **Storage Node (`nas`)**: Debian-based server handling containerized workloads, automated backups, and file storage.
 *   **DMZ Edge Node (`dmz`)**: Exposed Debian 13 VPS (`dmz-01` at Netcup) providing Zero-Knowledge Layer-4 TLS/SNI passthrough (HAProxy + PROXY protocol v2 + CrowdSec + TCP BBR) into `nas-01` over an outbound-initiated Point-to-Point WireGuard tunnel (`10.99.0.0/30`).
 
@@ -37,10 +36,6 @@ The infrastructure is orchestrated from a single master playbook (`site.yml`) ma
 
 *   **`dmz_edge`**: Provisions and hardens the Netcup Debian 13 edge VPS (`dmz-01`) via `dmz.yml`: key-only SSH hardening, 1 GiB swap, TCP BBR + 32 MiB socket buffers, `nftables` default-drop firewall, CrowdSec + `nftables` firewall bouncer, Kernel WireGuard (`10.99.0.1/30`), and HAProxy 3.0 Layer-4 SNI whitelist passthrough (`send-proxy-v2`).
 
-### Desktop Infrastructure (`desktops`)
-
-*   **`desktop_base`**: Configures the Arch/CachyOS baseline. Deploys package manager configurations (`pacman.conf`, `makepkg.conf`), the `greetd` display manager, `prometheus-node-exporter`, advanced Udev hardware rules, and automated snapshot backup timers.
-
 ---
 
 ## 📋 Prerequisites (Bootstrap)
@@ -55,8 +50,8 @@ Before running against fresh hardware, ensure the following baseline exists:
 
 ## 🔒 Secret Management (Ansible Vault)
 
-To maintain public repository security, all credentials (database passwords, OAuth tokens, API keys) are stored in encrypted Ansible Vault files:
-`group_vars/nas/secrets.yml` and `group_vars/desktops/secrets.yml`
+To maintain public repository security, all credentials (database passwords, OAuth tokens, API keys) are stored in an encrypted Ansible Vault file:
+`group_vars/nas/secrets.yml`
 
 These files are encrypted using AES-256. During deployment, Ansible decrypts them in-memory and injects the variables into Jinja2 templates (e.g., generating `.env` files for Docker containers).
 
@@ -90,4 +85,4 @@ ansible-playbook nas.yml -i inventory.ini --ask-vault-pass --ask-become-pass --t
 When integrating with an automation UI like Semaphore:
 1. Define a Key Store Credential for the **Vault Password** and **SSH Key / Become Password**.
 2. Link this repository.
-3. Create Task Templates pointing to `nas.yml` or `desktop.yml`. Use `--tags docker` (note: Semaphore automatically protects itself unless `infrastructure_only` is passed).
+3. Create Task Templates pointing to `nas.yml` or `dmz.yml`. Use `--tags docker` (note: Semaphore automatically protects itself unless `infrastructure_only` is passed).

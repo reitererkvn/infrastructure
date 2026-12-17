@@ -9,6 +9,7 @@ services:
       - /opt/docker/grafana/provisioning:/etc/grafana/provisioning:ro
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASS}
+      - SYSALERT_TG_BOT_TOKEN=${SYSALERT_TG_BOT_TOKEN}
     restart: unless-stopped
 
 networks:

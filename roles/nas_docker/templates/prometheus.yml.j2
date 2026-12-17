@@ -32,3 +32,15 @@ scrape_configs:
       - targets: ['{{ dmz_wg_server_ip }}:8405']
         labels:
           instance: 'DMZ'
+
+  - job_name: 'nvidia-gpu'
+    static_configs:
+      - targets: ['nvidia-gpu-exporter:9835']
+        labels:
+          instance: 'NAS'
+
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+        labels:
+          instance: 'NAS'

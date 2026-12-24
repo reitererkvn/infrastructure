@@ -1,0 +1,55 @@
+// Managed by Ansible (dmz_edge)
+// Collects systemd journal (HAProxy, CrowdSec, SSH, WireGuard) and CrowdSec file logs on dmz-01
+// and pushes write-only over WireGuard to nas-01 (Caddy write-only Loki ingest proxy).
+
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+
+  rule {
+    target_label = "host"
+    replacement  = "{{ dmz_hostname }}"
+  }
+
+  rule {
+    target_label = "source"
+    replacement  = "journal"
+  }
+}
+
+loki.source.journal "system" {
+  path          = "/var/log/journal"
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  forward_to    = [loki.write.nas_loki.receiver]
+}
+
+local.file_match "crowdsec_logs" {
+  path_targets = [
+    {
+      __path__ = "/var/log/crowdsec*.log",
+      host     = "{{ dmz_hostname }}",
+      source   = "crowdsec",
+    },
+  ]
+}
+
+loki.source.file "crowdsec_logs" {
+  targets    = local.file_match.crowdsec_logs.targets
+  forward_to = [loki.write.nas_loki.receiver]
+}
+
+loki.write "nas_loki" {
+  endpoint {
+    url = "http://{{ dmz_wg_nas_ip }}:3100/loki/api/v1/push"
+  }
+}

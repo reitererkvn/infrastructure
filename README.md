@@ -45,11 +45,11 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
     3. Restic-Cloud-Backup nach Google Drive (`nas_cloud_sync.sh`, Cache unter `/var/cache/restic`, Retention mit `--group-by host,tags`, Excludes für laufende DB-Rohdaten & Caches).
   * Event-basierter Cloud-Backup-Trigger (`homeserver-cloud-backup.path`) für eingehende Desktop-Snapshots (`homeserver_sync.done`).
   * Prometheus Textfile-Metriken (`/var/lib/node_exporter/textfile_collector/`) für **Backup-Status/Alter**, **standby-sichere HDD-01 Drehzahl/Status-Erfassung** (`hdd-state-metrics.timer` via `hdparm -C`) sowie **NVMe- & standby-sichere HDD S.M.A.R.T.-Gesundheitswerte** (`smart-metrics.timer` alle 15 Min., weckt die Platte nicht auf).
-* **`nas_dmz_tunnel`** (`tags: dmz_tunnel, nas`): Ausgehender WireGuard-Tunnel (`wg-dmz`, `10.99.0.2/30`) zu `dmz-01` mit fail-closed `nftables`-Isolation (`table inet dmz_guard` via `PreUp`), die jeglichen Traffic von `dmz-01` außer `TCP 443` bereits vor Routing/Docker-NAT verwirft.
+* **`nas_dmz_tunnel`** (`tags: dmz_tunnel, nas`): Ausgehender WireGuard-Tunnel (`wg-dmz`, `10.99.0.2/30`) zu `dmz-01` mit fail-closed `nftables`-Isolation (`table inet dmz_guard` via `PreUp`), die jeglichen Traffic von `dmz-01` außer `TCP 443` (Caddy) und `TCP 3100` (Write-Only Loki-Push-Proxy über Caddy) bereits vor Routing/Docker-NAT verwirft.
 * **`nas_docker`** (`tags: docker, nas`): Provisioniert sämtliche Container, Netzwerke, Grafana-Dashboards & Telegram-Alert-Regeln unter `/opt/docker/` inkl. automatischem `docker image/builder prune` (> 7 Tage) bei Image-Pulls.
 
 ### DMZ-Edge-Infrastruktur (`dmz.yml` → Host `dmz-01`)
-* **`dmz_edge`** (`tags: dmz, edge`): Provisioniert und härtet den Netcup Debian-13-VPS komplett von Grund auf: Admin-User `kevin` (`NOPASSWD` sudo, Key-only SSH, `PermitRootLogin no`, `AllowAgentForwarding no`), 1-GiB-Swapfile, TCP-BBR + 32-MiB-Buffer (`ip_forward = 0`), `unattended-upgrades`, `nftables` Default-Drop, **CrowdSec + `nftables` Firewall Bouncer**, Kernel-WireGuard (`10.99.0.1/30`), **HAProxy 3.0** L4-SNI-Whitelist (`send-proxy-v2`) und WireGuard-interne Prometheus-Exporter (`node-exporter`, HAProxy, CrowdSec).
+* **`dmz_edge`** (`tags: dmz, edge`): Provisioniert und härtet den Netcup Debian-13-VPS komplett von Grund auf: Admin-User `kevin` (`NOPASSWD` sudo, Key-only SSH, `PermitRootLogin no`, `AllowAgentForwarding no`), 1-GiB-Swapfile, TCP-BBR + 32-MiB-Buffer (`ip_forward = 0`), `unattended-upgrades`, `nftables` Default-Drop, **CrowdSec + `nftables` Firewall Bouncer**, Kernel-WireGuard (`10.99.0.1/30`), **HAProxy 3.0** L4-SNI-Whitelist (`send-proxy-v2`), WireGuard-interne Prometheus-Exporter (`node-exporter`, HAProxy, CrowdSec) und **Grafana Alloy** (Log-Shipping von Journal + CrowdSec Write-Only nach `nas-01`).
 
 ---
 
@@ -65,7 +65,7 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
 | **Home Assistant** | `homeassistant`, `matter-server` | `https://ha.rnet.at`, Matter `:3003` | Smart Home (`network_mode: host`, Port `8122`, Google Assistant & Matter/Thread). |
 | **AdGuard Home** | `adguard` | DNS `53/tcp+udp`, UI `:3002` (Tailscale) | Lokaler DNS-/Ad-Blocker & Split-DNS (`*.rnet.at → 192.168.178.46`, per IPv4 + ULA-IPv6 in FritzBox verteilt). |
 | **Semaphore UI** | `semaphore`, `semaphore-db` | `:3000` (Tailscale) | Ansible Web-UI mit Telegram-Benachrichtigungen (`@sysalert_01_bot`). |
-| **Monitoring** | `prometheus`, `grafana`, `node-exporter-nas`, `nvidia-gpu-exporter`, `cadvisor`, `blackbox-exporter` | Grafana `:3001`, Prometheus `:9090` (Tailscale) | Provisionierte Dashboards (`NAS-01` inkl. GPU, Container, Backups, HDD-RPM, S.M.A.R.T. & Caddy-HTTP sowie `DMZ-01` inkl. HAProxy, CrowdSec & Blackbox-End-to-End-HTTPS/TLS-Checks) + Telegram-Alerting. |
+| **Monitoring** | `prometheus`, `grafana`, `loki`, `alloy-nas`, `node-exporter-nas`, `nvidia-gpu-exporter`, `cadvisor`, `blackbox-exporter` | Grafana `:3001`, Prometheus `:9090` (Tailscale) | Provisionierte Dashboards (`NAS-01` inkl. GPU, Container, Backups, HDD-RPM, S.M.A.R.T., Caddy-HTTP & Loki-Logs sowie `DMZ-01` inkl. HAProxy, CrowdSec, Blackbox-HTTPS/TLS & DMZ-Logs), 14-Tage-Log-Retention & Telegram-Alerting. |
 
 ---
 

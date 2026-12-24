@@ -59,6 +59,8 @@
     - { path: /opt/docker/prometheus, service: 'prometheus' }
     - { path: /opt/docker/prometheus/config, service: 'prometheus' }
     - { path: /opt/docker/prometheus/data, owner: '65534', recurse: true, service: 'prometheus' }
+    - { path: /opt/docker/prometheus/loki, owner: '10001', group: '10001', recurse: true, service: 'prometheus' }
+    - { path: /opt/docker/prometheus/alloy, service: 'prometheus' }
     - { path: /var/lib/node_exporter/textfile_collector, service: 'prometheus' }
     - { path: /opt/docker/grafana, service: 'grafana' }
     - { path: /opt/docker/grafana/data, owner: '472', group: '472', recurse: true, service: 'grafana' }
@@ -85,7 +87,7 @@
     - { path: /opt/docker/ollama, service: 'ollama' }
     - { path: /opt/docker/ollama/data, service: 'ollama' }
   when: "item.service in (docker_apps_services | default([]))"
-- name: Deploy Prometheus and Blackbox Exporter configuration
+- name: Deploy Prometheus, Blackbox, Loki, and Alloy configurations
   become: true
   ansible.builtin.template:
     src: "{{ item.src }}"
@@ -96,6 +98,8 @@
   loop:
     - { src: prometheus.yml.j2, dest: /opt/docker/prometheus/config/prometheus.yml }
     - { src: blackbox.yml.j2, dest: /opt/docker/prometheus/config/blackbox.yml }
+    - { src: loki.yml.j2, dest: /opt/docker/prometheus/config/loki.yml }
+    - { src: alloy-nas.alloy.j2, dest: /opt/docker/prometheus/config/config.alloy }
   when: "'prometheus' in (docker_apps_services | default([]))"
 - name: Deploy Grafana provisioning configuration
   become: true
@@ -107,6 +111,7 @@
     group: root
   loop:
     - { src: grafana_datasource_prometheus.yml.j2, dest: /opt/docker/grafana/provisioning/datasources/prometheus.yml }
+    - { src: grafana_datasource_loki.yml.j2, dest: /opt/docker/grafana/provisioning/datasources/loki.yml }
     - { src: grafana_dashboards_provider.yml.j2, dest: /opt/docker/grafana/provisioning/dashboards/dashboards.yml }
     - { src: grafana_alerting_contact_points.yml.j2, dest: /opt/docker/grafana/provisioning/alerting/contact-points.yml }
     - { src: grafana_alerting_policies.yml.j2, dest: /opt/docker/grafana/provisioning/alerting/notification-policies.yml }

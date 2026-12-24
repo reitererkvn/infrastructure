@@ -16,7 +16,7 @@ table inet dmz_guard {
         ct state invalid drop
 
         ip saddr {{ dmz_wg_server_ip }} ip daddr {{ dmz_wg_nas_ip }} icmp type echo-request limit rate 5/second accept
-        ip saddr {{ dmz_wg_server_ip }} ip daddr {{ dmz_wg_nas_ip }} tcp dport 443 accept
+        ip saddr {{ dmz_wg_server_ip }} ip daddr {{ dmz_wg_nas_ip }} tcp dport { 443, 3100 } accept
 
         drop
     }

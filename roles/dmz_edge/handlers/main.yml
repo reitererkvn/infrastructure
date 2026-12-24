@@ -29,3 +29,8 @@
   ansible.builtin.systemd:
     name: prometheus-node-exporter
     state: restarted
+
+- name: Restart alloy
+  ansible.builtin.systemd:
+    name: alloy
+    state: restarted

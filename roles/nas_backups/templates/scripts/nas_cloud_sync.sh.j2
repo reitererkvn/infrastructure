@@ -149,6 +149,8 @@ upload_daily() {
             --exclude="./opt/docker/grafana/data/grafana.db"
             --exclude="./opt/docker/grafana/data/grafana.db-wal"
             --exclude="./opt/docker/grafana/data/grafana.db-shm"
+            --exclude="./opt/docker/prometheus/loki"
+            --exclude="./opt/docker/prometheus/alloy"
         )
     elif [[ "$source_system" == "immich" ]]; then
         extra_excludes=(

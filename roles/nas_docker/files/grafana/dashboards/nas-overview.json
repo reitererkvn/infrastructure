@@ -1440,6 +1440,49 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "id": 31,
+      "type": "logs",
+      "title": "NAS-01 Live-Logs (Fehler, Warnungen & Backup-Pipeline)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-nas-uid"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 60
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-nas-uid"
+          },
+          "expr": "{host=\"nas-01\"} |~ \"(?i)(error|warn|fail|panic|fehler|warnung)\"",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-nas-uid"
+          },
+          "expr": "{host=\"nas-01\", unit=\"nas-nightly.service\"}",
+          "refId": "B"
+        }
+      ]
     }
   ]
 }

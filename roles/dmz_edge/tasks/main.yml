@@ -322,3 +322,61 @@
     name: prometheus-node-exporter
     enabled: true
     state: started
+
+- name: Add Grafana official GPG key for Alloy
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg.key
+    dest: /etc/apt/keyrings/grafana.asc
+    mode: '0644'
+
+- name: Add Grafana official APT repository for Alloy
+  ansible.builtin.deb822_repository:
+    name: grafana
+    types: [deb]
+    uris: https://apt.grafana.com
+    suites: [stable]
+    components: [main]
+    signed_by: /etc/apt/keyrings/grafana.asc
+    state: present
+  register: grafana_repo
+
+- name: Install Grafana Alloy log shipper
+  ansible.builtin.apt:
+    name: alloy
+    state: present
+    update_cache: "{{ grafana_repo.changed }}"
+
+- name: Grant alloy user read access to systemd journal and /var/log
+  ansible.builtin.user:
+    name: alloy
+    groups:
+      - systemd-journal
+      - adm
+    append: true
+  notify: Restart alloy
+
+- name: Bind Alloy internal HTTP UI strictly to localhost
+  ansible.builtin.lineinfile:
+    path: /etc/default/alloy
+    regexp: '^CUSTOM_ARGS='
+    line: 'CUSTOM_ARGS="--server.http.listen-addr=127.0.0.1:12345"'
+    create: yes
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart alloy
+
+- name: Deploy Grafana Alloy configuration for dmz-01
+  ansible.builtin.template:
+    src: config.alloy.j2
+    dest: /etc/alloy/config.alloy
+    owner: root
+    group: alloy
+    mode: '0640'
+  notify: Restart alloy
+
+- name: Enable and start Grafana Alloy service
+  ansible.builtin.systemd:
+    name: alloy
+    enabled: true
+    state: started

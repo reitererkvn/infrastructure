@@ -764,6 +764,49 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "id": 17,
+      "type": "logs",
+      "title": "DMZ-01 Live-Logs (HAProxy, CrowdSec & SSH)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-nas-uid"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-nas-uid"
+          },
+          "expr": "{host=\"dmz-01\", unit=~\"haproxy.service|crowdsec.service|crowdsec-firewall-bouncer.service|ssh.service\"}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-nas-uid"
+          },
+          "expr": "{host=\"dmz-01\", source=\"crowdsec\"}",
+          "refId": "B"
+        }
+      ]
     }
   ]
 }

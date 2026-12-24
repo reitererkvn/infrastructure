@@ -79,3 +79,17 @@ docs.rnet.at {
 :2020 {
     metrics /metrics
 }
+
+# Write-only Loki log ingest for dmz-01 over WireGuard (blocks all read/query APIs)
+http://10.99.0.2:3100 {
+    @loki_push {
+        method POST
+        path /loki/api/v1/push
+    }
+    handle @loki_push {
+        reverse_proxy loki:3100
+    }
+    handle {
+        respond 403
+    }
+}

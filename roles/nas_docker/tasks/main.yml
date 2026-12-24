@@ -69,6 +69,7 @@
     - { path: /opt/docker/grafana/provisioning/dashboards, service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning/dashboards/definitions, service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning/alerting, service: 'grafana' }
+    - { path: /opt/docker/grafana/provisioning/plugins, service: 'grafana' }
     - { path: /opt/docker/caddy, service: 'caddy' }
     - { path: /opt/docker/caddy/data, service: 'caddy' }
     - { path: /opt/docker/caddy/config, service: 'caddy' }

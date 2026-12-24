@@ -2019,7 +2019,7 @@
             "uid": "loki-nas-uid"
           },
           "editorMode": "code",
-          "expr": "{host=\"nas-01\", source=\"docker\", container=~\"$container\"} | detected_level =~ \"$log_level\" != \"context canceled\" != \"error notifying scheduler about finished query\"",
+          "expr": "{host=\"nas-01\", source=\"docker\", container=~\"$container\"} | detected_level =~ \"$log_level\"",
           "queryType": "range",
           "maxLines": 200,
           "refId": "A"

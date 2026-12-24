@@ -1471,16 +1471,11 @@
             "type": "loki",
             "uid": "loki-nas-uid"
           },
+          "editorMode": "code",
           "expr": "{host=\"nas-01\"} |~ \"(?i)(error|warn|fail|panic|fehler|warnung)\"",
+          "queryType": "range",
+          "maxLines": 200,
           "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki-nas-uid"
-          },
-          "expr": "{host=\"nas-01\", unit=\"nas-nightly.service\"}",
-          "refId": "B"
         }
       ]
     }

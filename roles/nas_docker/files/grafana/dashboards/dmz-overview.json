@@ -795,7 +795,10 @@
             "type": "loki",
             "uid": "loki-nas-uid"
           },
-          "expr": "{host=\"dmz-01\", unit=~\"haproxy.service|crowdsec.service|crowdsec-firewall-bouncer.service|ssh.service\"}",
+          "editorMode": "code",
+          "expr": "{host=\"dmz-01\", unit=~\"haproxy.service|crowdsec.service|crowdsec-firewall-bouncer.service|ssh.service\"} != \"fe_metrics/HTTP\"",
+          "queryType": "range",
+          "maxLines": 150,
           "refId": "A"
         },
         {
@@ -803,7 +806,10 @@
             "type": "loki",
             "uid": "loki-nas-uid"
           },
-          "expr": "{host=\"dmz-01\", source=\"crowdsec\"}",
+          "editorMode": "code",
+          "expr": "{host=\"dmz-01\", source=\"crowdsec\"} != \"/metrics\"",
+          "queryType": "range",
+          "maxLines": 150,
           "refId": "B"
         }
       ]

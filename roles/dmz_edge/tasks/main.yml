@@ -174,6 +174,19 @@
     group: root
     mode: '0644'
 
+- name: Configure conditional automatic reboot at 04:30 when kernel/core updates require it
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/51auto-reboot
+    content: |
+      // Managed by Ansible (dmz_edge)
+      // Reboots dmz-01 at 04:30 ONLY when /var/run/reboot-required exists.
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+    owner: root
+    group: root
+    mode: '0644'
+
 - name: Deploy nftables DMZ firewall ruleset
   ansible.builtin.template:
     src: nftables.conf.j2
@@ -361,6 +374,27 @@
     regexp: '^CUSTOM_ARGS='
     line: 'CUSTOM_ARGS="--server.http.listen-addr=127.0.0.1:12345"'
     create: yes
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart alloy
+
+- name: Ensure Alloy systemd drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/alloy.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Grant Alloy read-only CAP_DAC_READ_SEARCH to tail root-owned CrowdSec logs
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/alloy.service.d/read-logs.conf
+    content: |
+      # Managed by Ansible (dmz_edge)
+      [Service]
+      AmbientCapabilities=CAP_DAC_READ_SEARCH
+      CapabilityBoundingSet=CAP_DAC_READ_SEARCH
     owner: root
     group: root
     mode: '0644'

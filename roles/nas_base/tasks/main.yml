@@ -205,3 +205,44 @@
     group: root
     mode: '0644'
   notify: Apply hdparm settings
+
+- name: Deploy conditional weekly reboot service (runs ONLY if /var/run/reboot-required exists)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/conditional-reboot.service
+    content: |
+      # Managed by Ansible (nas_base)
+      [Unit]
+      Description=Conditional weekly reboot when /var/run/reboot-required exists
+      ConditionPathExists=/var/run/reboot-required
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/bin/systemctl reboot
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Deploy conditional weekly reboot timer (Sundays 05:00 CET)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/conditional-reboot.timer
+    content: |
+      # Managed by Ansible (nas_base)
+      [Unit]
+      Description=Weekly conditional reboot check on nas-01 (Sundays 05:00, only if reboot-required)
+
+      [Timer]
+      OnCalendar=Sun *-*-* 05:00:00
+      Persistent=false
+
+      [Install]
+      WantedBy=timers.target
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Enable conditional weekly reboot timer on nas-01
+  ansible.builtin.systemd:
+    name: conditional-reboot.timer
+    enabled: yes
+    state: started
+    daemon_reload: yes

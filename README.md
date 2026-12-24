@@ -36,7 +36,7 @@ Internet (IPv4/IPv6, INWX DNS + DNSSEC)
 Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbooks `nas.yml` und `dmz.yml`:
 
 ### NAS-Infrastruktur (`nas.yml` → Host `nas-01`)
-* **`nas_base`** (`tags: base, nas`): Debian-13-Basis, Docker CE + NVIDIA Container Toolkit im **CDI-Modus**, `fail2ban`, `rclone`, nativer HDD-Standby (`force_spindown_time = 240` in `/etc/hdparm.conf`), Zsh-Umgebung.
+* **`nas_base`** (`tags: base, nas`): Debian-13-Basis, Docker CE + NVIDIA Container Toolkit im **CDI-Modus**, `fail2ban`, `rclone`, nativer HDD-Standby (`force_spindown_time = 240` in `/etc/hdparm.conf`), bedingter wöchentlicher Auto-Reboot (`conditional-reboot.timer`, Sonntag 05:00 Uhr nur bei `/var/run/reboot-required`), Zsh-Umgebung.
 * **`nas_storage`** (`tags: storage, nas`): Btrfs-Subvolumes auf NVMe (`LABEL=NAS-SSD`, inkl. isolierter nicht-gesnapshotteter Subvolumes `@var_lib_docker`, `@var_lib_containerd` & `@var_cache`) & 3TB WD Red (`LABEL=HDD-01`), MergerFS-Pool (`/lib/immich`), Snapper-Konfigurationen (SSD `root`/`home`/`immich` 7 Tage, HDD `immich-hdd`/`paperless-hdd` 30 Tage ohne Timeline für ungestörten Standby).
 * **`nas_backups`** (`tags: backups, nas`):
   * Zentrale nächtliche Wartungs-Pipeline (`nas-nightly.timer` um 02:00 Uhr → `nas-backup-pipeline.sh`, CLI-Modi: `all|local|sync-only|cloud|tiering`):
@@ -49,7 +49,7 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
 * **`nas_docker`** (`tags: docker, nas`): Provisioniert sämtliche Container, Netzwerke, Grafana-Dashboards & Telegram-Alert-Regeln unter `/opt/docker/` inkl. automatischem `docker image/builder prune` (> 7 Tage) bei Image-Pulls.
 
 ### DMZ-Edge-Infrastruktur (`dmz.yml` → Host `dmz-01`)
-* **`dmz_edge`** (`tags: dmz, edge`): Provisioniert und härtet den Netcup Debian-13-VPS komplett von Grund auf: Admin-User `kevin` (`NOPASSWD` sudo, Key-only SSH, `PermitRootLogin no`, `AllowAgentForwarding no`), 1-GiB-Swapfile, TCP-BBR + 32-MiB-Buffer (`ip_forward = 0`), `unattended-upgrades`, `nftables` Default-Drop, **CrowdSec + `nftables` Firewall Bouncer**, Kernel-WireGuard (`10.99.0.1/30`), **HAProxy 3.0** L4-SNI-Whitelist (`send-proxy-v2`), WireGuard-interne Prometheus-Exporter (`node-exporter`, HAProxy, CrowdSec) und **Grafana Alloy** (Log-Shipping von Journal + CrowdSec Write-Only nach `nas-01`).
+* **`dmz_edge`** (`tags: dmz, edge`): Provisioniert und härtet den Netcup Debian-13-VPS komplett von Grund auf: Admin-User `kevin` (`NOPASSWD` sudo, Key-only SSH, `PermitRootLogin no`, `AllowAgentForwarding no`), 1-GiB-Swapfile, TCP-BBR + 32-MiB-Buffer (`ip_forward = 0`), `unattended-upgrades` inkl. bedingtem Auto-Reboot um `04:30` (nur bei `/var/run/reboot-required`), `nftables` Default-Drop, **CrowdSec + `nftables` Firewall Bouncer**, Kernel-WireGuard (`10.99.0.1/30`), **HAProxy 3.0** L4-SNI-Whitelist (`send-proxy-v2`), WireGuard-interne Prometheus-Exporter (`node-exporter`, HAProxy, CrowdSec) und **Grafana Alloy** (Log-Shipping von Journal + CrowdSec Write-Only nach `nas-01`).
 
 ---
 

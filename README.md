@@ -27,7 +27,7 @@ Internet (IPv4/IPv6, INWX DNS + DNSSEC)
 ```
 
 * **Strikte Repo-Trennung:** System- & Server-Konfiguration liegt ausschließlich hier (`/opt/infrastructure`); User-Space-Konfigurationen (Hyprland, Zsh, Neovim, Desktop) liegen im separaten Dotfiles-Repository (`~/.dotfiles`).
-* **Zero-Leak Secret Management:** Keine Klartext-Secrets in Git. Alle Passwörter, Tokens (`SYSALERT_TG_BOT_TOKEN`, DB-Passwörter, OAuth-Credentials) liegen AES-256-verschlüsselt in `group_vars/nas/secrets.yml` (`ansible-vault`). WireGuard-Private-Keys werden lokal auf den jeweiligen Hosts erzeugt (`/etc/wireguard/wg-dmz.key`, `0600`) und verlassen den Host nie.
+* **Zero-Leak Secret Management:** Keine Klartext-Secrets und keine Vault-Dateien im öffentlichen Repo. Alle AES-256-verschlüsselten Ansible-Vault-Secrets (`SYSALERT_TG_BOT_TOKEN`, DB-Passwörter, OAuth-Credentials, `restic_password`) liegen im **privaten Git-Submodule `host_vars/`** (`git@github.com:reitererkvn/secrets.git` → `host_vars/<hostname>/secrets.yml`). Ansible lädt diese je Host automatisch (ohne Vault-Zwang für Hosts ohne eigene Secrets wie `dmz-01`). WireGuard-Private-Keys werden lokal auf den jeweiligen Hosts erzeugt (`/etc/wireguard/wg-dmz.key`, `0600`) und verlassen den Host nie.
 
 ---
 
@@ -95,9 +95,13 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
    ansible-playbook dmz.yml -e ansible_user=root
    ```
    Anschließend den neuen WireGuard Public Key (`/etc/wireguard/wg-dmz.pub`) in `group_vars/all/dmz_tunnel.yml` eintragen.
-3. **Secrets verwalten (Ansible Vault):**
+3. **Secrets verwalten (privates Submodule `host_vars/` + Ansible Vault):**
    ```bash
-   ansible-vault edit group_vars/nas/secrets.yml
+   # Beim erstmaligen Klonen des Repos inkl. privatem Secrets-Submodule:
+   git clone --recurse-submodules git@github.com:reitererkvn/infrastructure.git
+
+   # Secrets für einen Host bearbeiten (und danach im Submodule + Hauptrepo committen):
+   ansible-vault edit host_vars/nas-01/secrets.yml
    ```
 
 ### Häufige Kommandos (CLI & Semaphore-Tags)

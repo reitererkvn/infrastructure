@@ -85,14 +85,17 @@
     - { path: /opt/docker/ollama, service: 'ollama' }
     - { path: /opt/docker/ollama/data, service: 'ollama' }
   when: "item.service in (docker_apps_services | default([]))"
-- name: Deploy Prometheus configuration
+- name: Deploy Prometheus and Blackbox Exporter configuration
   become: true
   ansible.builtin.template:
-    src: prometheus.yml.j2
-    dest: /opt/docker/prometheus/config/prometheus.yml
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
     mode: '0644'
     owner: root
     group: root
+  loop:
+    - { src: prometheus.yml.j2, dest: /opt/docker/prometheus/config/prometheus.yml }
+    - { src: blackbox.yml.j2, dest: /opt/docker/prometheus/config/blackbox.yml }
   when: "'prometheus' in (docker_apps_services | default([]))"
 - name: Deploy Grafana provisioning configuration
   become: true

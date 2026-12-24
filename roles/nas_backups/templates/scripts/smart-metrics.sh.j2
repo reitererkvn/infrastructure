@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Managed by Ansible (nas_backups)
+# Exports NVMe (NAS-SSD) and standby-safe SATA HDD (HDD-01) S.M.A.R.T. health metrics
+# into a single atomic Prometheus textfile (smart_disks.prom) without duplicate HELP/TYPE headers.
+# HDD-01 is ONLY queried when already active/idle (verified via 'hdparm -C' + 'smartctl -n standby');
+# when sleeping, its last cached metrics are re-emitted so Grafana stays populated and the disk stays asleep.
+set -euo pipefail
+
+METRICS_DIR="/var/lib/node_exporter/textfile_collector"
+NVME_DEV="/dev/nvme0n1"
+HDD_DEV="/dev/disk/by-label/HDD-01"
+HDD_CACHE="${METRICS_DIR}/.smart_hdd.cache.json"
+TARGET="${METRICS_DIR}/smart_disks.prom"
+
+mkdir -p "$METRICS_DIR"
+
+nvme_json="{}"
+if [ -e "$NVME_DEV" ]; then
+    nvme_json="$(/usr/sbin/smartctl -j -i -H -A "$NVME_DEV" || true)"
+fi
+
+hdd_json=""
+if [ -e "$HDD_DEV" ]; then
+    hdd_state="$(/usr/sbin/hdparm -C "$HDD_DEV" 2>/dev/null || true)"
+    if echo "$hdd_state" | grep -qi "active/idle"; then
+        rc=0
+        candidate="$(/usr/sbin/smartctl -j -n standby -i -H -A "$HDD_DEV")" || rc=$?
+        if (( (rc & 2) == 0 )); then
+            hdd_json="$candidate"
+        fi
+    fi
+fi
+
+{% raw %}
+python3 - "$nvme_json" "$hdd_json" "$HDD_CACHE" "$TARGET" <<'PY'
+import json, os, sys, time
+
+nvme_raw, hdd_raw, hdd_cache_path, target = sys.argv[1:5]
+now = int(time.time())
+
+nvme = None
+try:
+    d = json.loads(nvme_raw)
+    if "smart_status" in d:
+        log = d.get("nvme_smart_health_information_log") or {}
+        nvme = {
+            "model": (d.get("model_name") or "unknown").replace('"', '\\"'),
+            "healthy": 1 if d.get("smart_status", {}).get("passed") is True else 0,
+            "temp": log.get("temperature", 0),
+            "poh": log.get("power_on_hours", 0),
+            "wear": log.get("percentage_used", 0),
+            "spare": log.get("available_spare", 100),
+            "media_err": log.get("media_errors", 0),
+            "ts": now,
+        }
+except Exception:
+    pass
+
+hdd = None
+if hdd_raw:
+    try:
+        d = json.loads(hdd_raw)
+        if "smart_status" in d:
+            attrs = {a["id"]: a.get("raw", {}).get("value", 0) for a in d.get("ata_smart_attributes", {}).get("table", [])}
+            hdd = {
+                "model": (d.get("model_name") or "unknown").replace('"', '\\"'),
+                "healthy": 1 if d.get("smart_status", {}).get("passed") is True else 0,
+                "temp": attrs.get(194, d.get("temperature", {}).get("current", 0)),
+                "poh": attrs.get(9, 0),
+                "realloc": attrs.get(5, 0),
+                "pending": attrs.get(197, 0),
+                "uncorr": attrs.get(198, 0),
+                "ts": now,
+            }
+            tmp_cache = hdd_cache_path + ".tmp"
+            with open(tmp_cache, "w") as f:
+                json.dump(hdd, f)
+            os.replace(tmp_cache, hdd_cache_path)
+    except Exception:
+        pass
+
+if hdd is None and os.path.exists(hdd_cache_path):
+    try:
+        with open(hdd_cache_path) as f:
+            hdd = json.load(f)
+    except Exception:
+        hdd = None
+
+lines = [
+    "# HELP nas_disk_smart_healthy S.M.A.R.T. overall health status (1=PASSED, 0=FAILED)",
+    "# TYPE nas_disk_smart_healthy gauge",
+]
+if nvme:
+    lines.append(f'nas_disk_smart_healthy{{device="NAS-SSD",model="{nvme["model"]}"}} {nvme["healthy"]}')
+if hdd:
+    lines.append(f'nas_disk_smart_healthy{{device="HDD-01",model="{hdd["model"]}"}} {hdd["healthy"]}')
+
+lines += [
+    "# HELP nas_disk_smart_temperature_celsius Disk S.M.A.R.T. temperature in Celsius",
+    "# TYPE nas_disk_smart_temperature_celsius gauge",
+]
+if nvme:
+    lines.append(f'nas_disk_smart_temperature_celsius{{device="NAS-SSD",model="{nvme["model"]}"}} {nvme["temp"]}')
+if hdd:
+    lines.append(f'nas_disk_smart_temperature_celsius{{device="HDD-01",model="{hdd["model"]}"}} {hdd["temp"]}')
+
+lines += [
+    "# HELP nas_disk_smart_power_on_hours Disk cumulative power-on hours",
+    "# TYPE nas_disk_smart_power_on_hours gauge",
+]
+if nvme:
+    lines.append(f'nas_disk_smart_power_on_hours{{device="NAS-SSD",model="{nvme["model"]}"}} {nvme["poh"]}')
+if hdd:
+    lines.append(f'nas_disk_smart_power_on_hours{{device="HDD-01",model="{hdd["model"]}"}} {hdd["poh"]}')
+
+lines += [
+    "# HELP nas_disk_smart_last_update_timestamp_seconds Unix timestamp of last S.M.A.R.T. poll",
+    "# TYPE nas_disk_smart_last_update_timestamp_seconds gauge",
+]
+if nvme:
+    lines.append(f'nas_disk_smart_last_update_timestamp_seconds{{device="NAS-SSD"}} {nvme["ts"]}')
+if hdd:
+    lines.append(f'nas_disk_smart_last_update_timestamp_seconds{{device="HDD-01"}} {hdd["ts"]}')
+
+if nvme:
+    lines += [
+        "# HELP nas_disk_smart_nvme_percentage_used NVMe estimated percentage of endurance used (0-100)",
+        "# TYPE nas_disk_smart_nvme_percentage_used gauge",
+        f'nas_disk_smart_nvme_percentage_used{{device="NAS-SSD",model="{nvme["model"]}"}} {nvme["wear"]}',
+        "# HELP nas_disk_smart_nvme_available_spare_percent NVMe remaining spare capacity percentage",
+        "# TYPE nas_disk_smart_nvme_available_spare_percent gauge",
+        f'nas_disk_smart_nvme_available_spare_percent{{device="NAS-SSD",model="{nvme["model"]}"}} {nvme["spare"]}',
+        "# HELP nas_disk_smart_nvme_media_errors NVMe media and data integrity errors",
+        "# TYPE nas_disk_smart_nvme_media_errors gauge",
+        f'nas_disk_smart_nvme_media_errors{{device="NAS-SSD",model="{nvme["model"]}"}} {nvme["media_err"]}',
+    ]
+
+if hdd:
+    lines += [
+        "# HELP nas_disk_smart_hdd_reallocated_sectors SATA S.M.A.R.T. ID 5 Reallocated Sector Count",
+        "# TYPE nas_disk_smart_hdd_reallocated_sectors gauge",
+        f'nas_disk_smart_hdd_reallocated_sectors{{device="HDD-01",model="{hdd["model"]}"}} {hdd["realloc"]}',
+        "# HELP nas_disk_smart_hdd_pending_sectors SATA S.M.A.R.T. ID 197 Current Pending Sector Count",
+        "# TYPE nas_disk_smart_hdd_pending_sectors gauge",
+        f'nas_disk_smart_hdd_pending_sectors{{device="HDD-01",model="{hdd["model"]}"}} {hdd["pending"]}',
+        "# HELP nas_disk_smart_hdd_uncorrectable_sectors SATA S.M.A.R.T. ID 198 Offline Uncorrectable Sector Count",
+        "# TYPE nas_disk_smart_hdd_uncorrectable_sectors gauge",
+        f'nas_disk_smart_hdd_uncorrectable_sectors{{device="HDD-01",model="{hdd["model"]}"}} {hdd["uncorr"]}',
+    ]
+
+tmp = target + ".tmp"
+with open(tmp, "w") as f:
+    f.write("\n".join(lines) + "\n")
+os.replace(tmp, target)
+PY
+{% endraw %}

@@ -141,3 +141,139 @@ groups:
           summary: "Speicher auf {{ '{{' }} $labels.instance {{ '}}' }} ({{ '{{' }} $labels.mountpoint {{ '}}' }}) zu über 90% belegt!"
         labels:
           severity: warning
+
+      - uid: public-service-down
+        title: Öffentlicher Dienst nicht erreichbar (HTTPS)
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              editorMode: code
+              expr: probe_success{job="blackbox-http"}
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: "$A < 1"
+              refId: C
+              type: math
+        noDataState: Alerting
+        execErrorState: Alerting
+        for: 3m
+        annotations:
+          summary: "Öffentlicher Dienst {{ '{{' }} $labels.instance {{ '}}' }} ist über DMZ/HTTPS nicht erreichbar!"
+        labels:
+          severity: critical
+
+      - uid: tls-cert-expiring
+        title: TLS-Zertifikat läuft bald ab (<14 Tage)
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              editorMode: code
+              expr: (probe_ssl_earliest_cert_expiry{job="blackbox-http"} - time()) / 86400
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: "$A < 14"
+              refId: C
+              type: math
+        noDataState: OK
+        execErrorState: Alerting
+        for: 10m
+        annotations:
+          summary: "TLS-Zertifikat für {{ '{{' }} $labels.instance {{ '}}' }} läuft in weniger als 14 Tagen ab!"
+        labels:
+          severity: warning
+
+      - uid: disk-smart-unhealthy
+        title: Festplatten S.M.A.R.T.-Status fehlerhaft
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              editorMode: code
+              expr: nas_disk_smart_healthy
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: "$A < 1"
+              refId: C
+              type: math
+        noDataState: OK
+        execErrorState: Alerting
+        for: 5m
+        annotations:
+          summary: "S.M.A.R.T.-Status von {{ '{{' }} $labels.device {{ '}}' }} ({{ '{{' }} $labels.model {{ '}}' }}) ist FEHLERHAFT!"
+        labels:
+          severity: critical
+
+      - uid: hdd-smart-bad-sectors
+        title: HDD-01 defekte/pending Sektoren erkannt
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              editorMode: code
+              expr: nas_disk_smart_hdd_reallocated_sectors + nas_disk_smart_hdd_pending_sectors + nas_disk_smart_hdd_uncorrectable_sectors
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: "$A > 0"
+              refId: C
+              type: math
+        noDataState: OK
+        execErrorState: Alerting
+        for: 5m
+        annotations:
+          summary: "HDD-01 meldet defekte oder schwebende S.M.A.R.T.-Sektoren!"
+        labels:
+          severity: critical

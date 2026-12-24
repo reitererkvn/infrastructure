@@ -46,6 +46,7 @@
     - nas-backup-pipeline.sh
     - nas_cloud_sync.sh
     - nas_local_snapshot_sync.sh
+    - smart-metrics.sh
 
 - name: Disable legacy split NAS backup timers, paths, and services (replaced by nas-nightly pipeline)
   ansible.builtin.systemd:
@@ -87,6 +88,8 @@
     - homeserver-cloud-backup.path
     - nas-nightly.service
     - nas-nightly.timer
+    - smart-metrics.service
+    - smart-metrics.timer
   notify: Reload Systemd
 
 - name: Enable Backup Timers and Paths
@@ -99,3 +102,4 @@
     - hdd-state-metrics.timer
     - homeserver-cloud-backup.path
     - nas-nightly.timer
+    - smart-metrics.timer

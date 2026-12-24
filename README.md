@@ -44,7 +44,7 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
     2. Konsistente Pre-Snapshot-DB-Dumps (`pg_dumpall | zstd` & `sqlite3 .backup`), SSD-Snapshots, 1:1 SSD→HDD Snapshot-Spiegelung und HDD-Archive-Snapshots (`nas_local_snapshot_sync.sh`).
     3. Restic-Cloud-Backup nach Google Drive (`nas_cloud_sync.sh`, Cache unter `/var/cache/restic`, Retention mit `--group-by host,tags`, Excludes für laufende DB-Rohdaten & Caches).
   * Event-basierter Cloud-Backup-Trigger (`homeserver-cloud-backup.path`) für eingehende Desktop-Snapshots (`homeserver_sync.done`).
-  * Prometheus Textfile-Metriken (`/var/lib/node_exporter/textfile_collector/`) für **Backup-Status/Alter** sowie **standby-sichere HDD-01 Drehzahl/Status-Erfassung** (`hdd-state-metrics.timer` via `hdparm -C`, weckt die Platte nicht auf).
+  * Prometheus Textfile-Metriken (`/var/lib/node_exporter/textfile_collector/`) für **Backup-Status/Alter**, **standby-sichere HDD-01 Drehzahl/Status-Erfassung** (`hdd-state-metrics.timer` via `hdparm -C`) sowie **NVMe- & standby-sichere HDD S.M.A.R.T.-Gesundheitswerte** (`smart-metrics.timer` alle 15 Min., weckt die Platte nicht auf).
 * **`nas_dmz_tunnel`** (`tags: dmz_tunnel, nas`): Ausgehender WireGuard-Tunnel (`wg-dmz`, `10.99.0.2/30`) zu `dmz-01` mit fail-closed `nftables`-Isolation (`table inet dmz_guard` via `PreUp`), die jeglichen Traffic von `dmz-01` außer `TCP 443` bereits vor Routing/Docker-NAT verwirft.
 * **`nas_docker`** (`tags: docker, nas`): Provisioniert sämtliche Container, Netzwerke, Grafana-Dashboards & Telegram-Alert-Regeln unter `/opt/docker/` inkl. automatischem `docker image/builder prune` (> 7 Tage) bei Image-Pulls.
 
@@ -65,20 +65,23 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
 | **Home Assistant** | `homeassistant`, `matter-server` | `https://ha.rnet.at`, Matter `:3003` | Smart Home (`network_mode: host`, Port `8122`, Google Assistant & Matter/Thread). |
 | **AdGuard Home** | `adguard` | DNS `53/tcp+udp`, UI `:3002` (Tailscale) | Lokaler DNS-/Ad-Blocker & Split-DNS (`*.rnet.at → 192.168.178.46`, per IPv4 + ULA-IPv6 in FritzBox verteilt). |
 | **Semaphore UI** | `semaphore`, `semaphore-db` | `:3000` (Tailscale) | Ansible Web-UI mit Telegram-Benachrichtigungen (`@sysalert_01_bot`). |
-| **Monitoring** | `prometheus`, `grafana`, `node-exporter-nas`, `nvidia-gpu-exporter`, `cadvisor` | Grafana `:3001`, Prometheus `:9090` (Tailscale) | Provisionierte Dashboards (`NAS-01` inkl. GPU, Container, Backups, HDD-RPM & `DMZ-01` inkl. HAProxy & CrowdSec) + Telegram-Alerting. |
+| **Monitoring** | `prometheus`, `grafana`, `node-exporter-nas`, `nvidia-gpu-exporter`, `cadvisor`, `blackbox-exporter` | Grafana `:3001`, Prometheus `:9090` (Tailscale) | Provisionierte Dashboards (`NAS-01` inkl. GPU, Container, Backups, HDD-RPM, S.M.A.R.T. & Caddy-HTTP sowie `DMZ-01` inkl. HAProxy, CrowdSec & Blackbox-End-to-End-HTTPS/TLS-Checks) + Telegram-Alerting. |
 
 ---
 
 ## 🔔 Monitoring & Alarmierung (`@sysalert_01_bot`)
 
 * **Grafana Dashboards** (provisioniert in `roles/nas_docker/files/grafana/dashboards/`):
-  * `nas-overview.json`: Host-Ressourcen, CPU/NVMe-Temp, GTX 1070 Ti (Load, Temp, Watt, VRAM), Top-10 Docker-Container (RAM/CPU), Backup-Status & Alter, HDD-01 Drehzahl/Standby-Verlauf (`0 RPM` / `5400 RPM`).
-  * `dmz-overview.json`: DMZ-Status, aktive CrowdSec-Bans & Alerts, HAProxy HTTPS-Sessions & geblockte SNI-Scans, Public vs. WireGuard-Traffic, VPS-Ressourcen.
+  * `nas-overview.json`: Host-Ressourcen, CPU/NVMe-Temp, GTX 1070 Ti (Load, Temp, Watt, VRAM), Top-10 Docker-Container (RAM/CPU), Backup-Status & Alter, HDD-01 Drehzahl/Standby-Verlauf (`0 RPM` / `5400 RPM`), S.M.A.R.T.-Health/Wearout/Sektoren sowie Caddy HTTP-Requests & p95-Latenzen.
+  * `dmz-overview.json`: DMZ-Status, aktive CrowdSec-Bans & Alerts, HAProxy HTTPS-Sessions & geblockte SNI-Scans, Public vs. WireGuard-Traffic, VPS-Ressourcen sowie Blackbox End-to-End HTTPS-Status, TLS-Zertifikat-Restlaufzeit & Antwortzeiten.
 * **Grafana Telegram-Alarme** (provisioniert unter `/opt/docker/grafana/provisioning/alerting/`):
   * Backup fehlgeschlagen (`nas_backup_last_status < 1`)
   * Nächtliches NAS-Backup überfällig (`> 27 h` für `nas_local_sync` & `cloud_nas`)
   * `dmz-01` / WireGuard-Tunnel offline (`> 2 min`)
   * Speicherplatz kritisch (`> 90 %` auf SSD `/` oder HDD `/mnt/HDD-01`)
+  * Öffentlicher Dienst über DMZ/HTTPS nicht erreichbar (`probe_success < 1` für `> 3 min`)
+  * TLS-Zertifikat läuft in `< 14 Tagen` ab
+  * Festplatten S.M.A.R.T.-Status fehlerhaft oder HDD-01 defekte/pending Sektoren (`> 0`)
 * **Semaphore UI:** Sendet Task-Status inkl. direktem Link (`SEMAPHORE_WEB_ROOT`) an Telegram.
 
 ---

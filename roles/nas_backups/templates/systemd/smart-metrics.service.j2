@@ -1,0 +1,8 @@
+[Unit]
+Description=Export NVMe and standby-safe HDD S.M.A.R.T. metrics for Prometheus
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/smart-metrics.sh
+User=root

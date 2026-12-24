@@ -1,4 +1,7 @@
 {
+    metrics {
+        per_host
+    }
     servers :443 {
         protocols h1 h2
         listener_wrappers {
@@ -70,4 +73,9 @@ nas-01.taildfad90.ts.net:3003 {
 # Paperless-ngx (Public Access via INWX Domain & DMZ L4 Passthrough)
 docs.rnet.at {
     reverse_proxy paperless_webserver:8000
+}
+
+# Internal Prometheus Metrics (only reachable inside proxy_net)
+:2020 {
+    metrics /metrics
 }

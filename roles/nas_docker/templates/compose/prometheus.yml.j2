@@ -65,6 +65,17 @@ services:
       - /dev/kmsg:/dev/kmsg
     restart: unless-stopped
 
+  blackbox-exporter:
+    image: prom/blackbox-exporter:latest
+    container_name: blackbox-exporter
+    networks:
+      - proxy_net
+    volumes:
+      - /opt/docker/prometheus/config/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    command:
+      - '--config.file=/etc/blackbox_exporter/config.yml'
+    restart: unless-stopped
+
 networks:
   proxy_net:
     external: true

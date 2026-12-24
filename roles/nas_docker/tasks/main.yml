@@ -239,3 +239,13 @@
     current_service: "{{ item }}"
   when: "item != 'semaphore' or 'infrastructure_only' in ansible_run_tags"
   tags: [ infrastructure_only, docker_apps ]
+
+- name: Prune unused Docker images and build cache older than 7 days after image pulls
+  become: true
+  ansible.builtin.shell: |
+    docker image prune -a -f --filter "until=168h"
+    docker builder prune -f --filter "until=168h"
+  register: docker_prune_result
+  changed_when: "'Total reclaimed space: 0B' not in docker_prune_result.stdout or docker_prune_result.stdout.count('Total reclaimed space: 0B') < 2"
+  when: "'pull_images' in ansible_run_tags"
+  tags: [ infrastructure_only, docker_apps ]

@@ -1,0 +1,73 @@
+#!/bin/bash
+# nas-backup-pipeline.sh
+# Zentrale nächtliche Backup- & Tiering-Orchestrierung für nas-01.
+# Garantiert die feste Reihenfolge (1. Tiering -> 2. DB-Dumps & Local Snapshot-Sync -> 3. Cloud-Sync)
+# mit nur einem HDD-Wakeup pro Nacht und klaren Einstiegspunkten.
+#
+# Usage: nas-backup-pipeline.sh [all|local|sync-only|cloud|tiering]
+
+set -uo pipefail
+
+MODE="${1:-all}"
+LOCKFILE="/var/lock/nas-backup-pipeline.lock"
+
+exec 200>"$LOCKFILE"
+if ! flock -n 200; then
+    echo "[!] nas-backup-pipeline läuft bereits. Breche ab."
+    exit 0
+fi
+
+run_tiering() {
+    echo "============================================================"
+    echo "[Pipeline 1/3] Immich SSD->HDD Tiering"
+    if ! /usr/local/bin/immich-mover.sh; then
+        echo "[WARNUNG] immich-mover.sh meldete einen Fehler – Backup-Kette läuft trotzdem weiter." >&2
+        return 1
+    fi
+}
+
+run_local_sync() {
+    echo "============================================================"
+    echo "[Pipeline 2/3] DB-Dumps, SSD-Snapshots & Local HDD-Sync"
+    if ! /usr/local/bin/nas_local_snapshot_sync.sh; then
+        echo "[FEHLER] Lokaler Snapshot-Sync fehlgeschlagen! Nachfolgende Schritte werden abgebrochen." >&2
+        return 1
+    fi
+}
+
+run_cloud_sync() {
+    echo "============================================================"
+    echo "[Pipeline 3/3] Cloud-Backup (Restic -> Google Drive)"
+    if ! /usr/local/bin/nas_cloud_sync.sh nas; then
+        echo "[FEHLER] Cloud-Backup fehlgeschlagen!" >&2
+        return 1
+    fi
+}
+
+case "$MODE" in
+    all)
+        run_tiering || true
+        run_local_sync || exit 1
+        run_cloud_sync || exit 1
+        ;;
+    local)
+        run_tiering || true
+        run_local_sync || exit 1
+        ;;
+    sync-only)
+        run_local_sync || exit 1
+        ;;
+    cloud)
+        run_cloud_sync || exit 1
+        ;;
+    tiering)
+        run_tiering || exit 1
+        ;;
+    *)
+        echo "Usage: $0 [all|local|sync-only|cloud|tiering]" >&2
+        exit 2
+        ;;
+esac
+
+echo "============================================================"
+echo "[Pipeline] Modus '$MODE' erfolgreich abgeschlossen."

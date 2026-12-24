@@ -1,0 +1,11 @@
+[Unit]
+Description=NAS Nightly Maintenance Pipeline (Tiering -> DB Dumps -> Snapshots -> Cloud Backup)
+After=local-fs.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=12h
+ExecStart=/usr/local/bin/nas-backup-pipeline.sh all
+User=root
+Environment="HOME=/root"

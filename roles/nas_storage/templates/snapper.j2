@@ -30,8 +30,8 @@ NUMBER_CLEANUP="yes"
 
 # limit for number cleanup
 NUMBER_MIN_AGE="1800"
-NUMBER_LIMIT="50"
-NUMBER_LIMIT_IMPORTANT="10"
+NUMBER_LIMIT="{{ item.number_limit | default('7') }}"
+NUMBER_LIMIT_IMPORTANT="{{ item.number_limit_important | default('5') }}"
 
 # create hourly snapshots
 TIMELINE_CREATE="{{ item.timeline_create | default('yes') }}"
@@ -41,11 +41,11 @@ TIMELINE_CLEANUP="yes"
 
 # limits for timeline cleanup
 TIMELINE_MIN_AGE="1800"
-TIMELINE_LIMIT_HOURLY="10"
-TIMELINE_LIMIT_DAILY="10"
-TIMELINE_LIMIT_WEEKLY="0"
-TIMELINE_LIMIT_MONTHLY="10"
-TIMELINE_LIMIT_YEARLY="10"
+TIMELINE_LIMIT_HOURLY="{{ item.timeline_hourly | default('6') }}"
+TIMELINE_LIMIT_DAILY="{{ item.timeline_daily | default('7') }}"
+TIMELINE_LIMIT_WEEKLY="{{ item.timeline_weekly | default('0') }}"
+TIMELINE_LIMIT_MONTHLY="{{ item.timeline_monthly | default('0') }}"
+TIMELINE_LIMIT_YEARLY="{{ item.timeline_yearly | default('0') }}"
 
 # cleanup empty pre-post-pairs
 EMPTY_PRE_POST_CLEANUP="yes"

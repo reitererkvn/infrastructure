@@ -8,7 +8,7 @@
   ansible.builtin.set_fact:
     nas_ssd_missing_subvols: >-
       {{
-        ['@immich', '@snapshots', '@home_snapshots', '@immich_snapshots']
+        ['@immich', '@snapshots', '@home_snapshots', '@immich_snapshots', '@var_lib_docker', '@var_lib_containerd']
         | reject('in', nas_ssd_subvolumes.stdout_lines | map('regex_replace', '^.*\t', '') | list)
         | list
       }}
@@ -72,6 +72,8 @@
     - { path: '/opt/docker/immich', subvol: '@immich' }
     - { path: '/.snapshots', subvol: '@snapshots' }
     - { path: '/home/.snapshots', subvol: '@home_snapshots' }
+    - { path: '/var/lib/docker', subvol: '@var_lib_docker' }
+    - { path: '/var/lib/containerd', subvol: '@var_lib_containerd' }
 
 - name: Ensure Immich SSD data branch and snapshot mountpoint exist inside @immich
   ansible.builtin.file:
@@ -185,11 +187,11 @@
     group: root
     mode: '0640'
   loop:
-    - { name: 'root', subvol_path: '/', timeline_create: 'yes', bg_compare: 'yes' }
-    - { name: 'home', subvol_path: '/home', timeline_create: 'yes', bg_compare: 'yes' }
-    - { name: 'immich', subvol_path: '/opt/docker/immich', timeline_create: 'yes', bg_compare: 'yes' }
-    - { name: 'immich-hdd', subvol_path: '/mnt/HDD-01/immich', timeline_create: 'no', bg_compare: 'no' }
-    - { name: 'paperless-hdd', subvol_path: '/mnt/HDD-01/paperless', timeline_create: 'no', bg_compare: 'no' }
+    - { name: 'root', subvol_path: '/', timeline_create: 'yes', bg_compare: 'yes', number_limit: '7', number_limit_important: '5', timeline_hourly: '6', timeline_daily: '7' }
+    - { name: 'home', subvol_path: '/home', timeline_create: 'yes', bg_compare: 'yes', number_limit: '7', number_limit_important: '5', timeline_hourly: '6', timeline_daily: '7' }
+    - { name: 'immich', subvol_path: '/opt/docker/immich', timeline_create: 'no', bg_compare: 'no', number_limit: '7', number_limit_important: '5', timeline_hourly: '0', timeline_daily: '0' }
+    - { name: 'immich-hdd', subvol_path: '/mnt/HDD-01/immich', timeline_create: 'no', bg_compare: 'no', number_limit: '30', number_limit_important: '10', timeline_hourly: '0', timeline_daily: '0' }
+    - { name: 'paperless-hdd', subvol_path: '/mnt/HDD-01/paperless', timeline_create: 'no', bg_compare: 'no', number_limit: '30', number_limit_important: '10', timeline_hourly: '0', timeline_daily: '0' }
 
 - name: Register active snapper configs in /etc/default/snapper
   ansible.builtin.lineinfile:

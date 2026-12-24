@@ -37,14 +37,16 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
 
 ### NAS-Infrastruktur (`nas.yml` → Host `nas-01`)
 * **`nas_base`** (`tags: base, nas`): Debian-13-Basis, Docker CE + NVIDIA Container Toolkit im **CDI-Modus**, `fail2ban`, `rclone`, nativer HDD-Standby (`force_spindown_time = 240` in `/etc/hdparm.conf`), Zsh-Umgebung.
-* **`nas_storage`** (`tags: storage, nas`): Btrfs-Subvolumes auf NVMe (`LABEL=NAS-SSD`) & 3TB WD Red (`LABEL=HDD-01`), MergerFS-Pool (`/lib/immich`), Snapper-Konfigurationen (SSD mit Timeline, HDD ohne Timeline für ungestörten Standby).
+* **`nas_storage`** (`tags: storage, nas`): Btrfs-Subvolumes auf NVMe (`LABEL=NAS-SSD`, inkl. isolierter nicht-gesnapshotteter Subvolumes `@var_lib_docker`, `@var_lib_containerd` & `@var_cache`) & 3TB WD Red (`LABEL=HDD-01`), MergerFS-Pool (`/lib/immich`), Snapper-Konfigurationen (SSD `root`/`home`/`immich` 7 Tage, HDD `immich-hdd`/`paperless-hdd` 30 Tage ohne Timeline für ungestörten Standby).
 * **`nas_backups`** (`tags: backups, nas`):
-  * Nächtliche Pre-Snapshot-DB-Dumps (`pg_dumpall | zstd` & `sqlite3 .backup`), 1:1 SSD→HDD Snapshot-Spiegelung und HDD-Snapshots (`nas_local_snapshot_sync.sh`, 02:00 Uhr).
-  * Event-basierte Restic-Cloud-Backups nach Google Drive (`nas_cloud_sync.sh` für `nas` & `homeserver`, Retention mit `--group-by host,tags`).
-  * Immich SSD→HDD Tiering (`immich-mover.sh`).
+  * Zentrale nächtliche Wartungs-Pipeline (`nas-nightly.timer` um 02:00 Uhr → `nas-backup-pipeline.sh`, CLI-Modi: `all|local|sync-only|cloud|tiering`):
+    1. Immich SSD→HDD Tiering (`immich-mover.sh`, 50 GB Limit) – ein einziger HDD-Wakeup pro Nacht.
+    2. Konsistente Pre-Snapshot-DB-Dumps (`pg_dumpall | zstd` & `sqlite3 .backup`), SSD-Snapshots, 1:1 SSD→HDD Snapshot-Spiegelung und HDD-Archive-Snapshots (`nas_local_snapshot_sync.sh`).
+    3. Restic-Cloud-Backup nach Google Drive (`nas_cloud_sync.sh`, Cache unter `/var/cache/restic`, Retention mit `--group-by host,tags`, Excludes für laufende DB-Rohdaten & Caches).
+  * Event-basierter Cloud-Backup-Trigger (`homeserver-cloud-backup.path`) für eingehende Desktop-Snapshots (`homeserver_sync.done`).
   * Prometheus Textfile-Metriken (`/var/lib/node_exporter/textfile_collector/`) für **Backup-Status/Alter** sowie **standby-sichere HDD-01 Drehzahl/Status-Erfassung** (`hdd-state-metrics.timer` via `hdparm -C`, weckt die Platte nicht auf).
 * **`nas_dmz_tunnel`** (`tags: dmz_tunnel, nas`): Ausgehender WireGuard-Tunnel (`wg-dmz`, `10.99.0.2/30`) zu `dmz-01` mit fail-closed `nftables`-Isolation (`table inet dmz_guard` via `PreUp`), die jeglichen Traffic von `dmz-01` außer `TCP 443` bereits vor Routing/Docker-NAT verwirft.
-* **`nas_docker`** (`tags: docker, nas`): Provisioniert sämtliche Container, Netzwerke, Grafana-Dashboards & Telegram-Alert-Regeln unter `/opt/docker/`.
+* **`nas_docker`** (`tags: docker, nas`): Provisioniert sämtliche Container, Netzwerke, Grafana-Dashboards & Telegram-Alert-Regeln unter `/opt/docker/` inkl. automatischem `docker image/builder prune` (> 7 Tage) bei Image-Pulls.
 
 ### DMZ-Edge-Infrastruktur (`dmz.yml` → Host `dmz-01`)
 * **`dmz_edge`** (`tags: dmz, edge`): Provisioniert und härtet den Netcup Debian-13-VPS komplett von Grund auf: Admin-User `kevin` (`NOPASSWD` sudo, Key-only SSH, `PermitRootLogin no`, `AllowAgentForwarding no`), 1-GiB-Swapfile, TCP-BBR + 32-MiB-Buffer (`ip_forward = 0`), `unattended-upgrades`, `nftables` Default-Drop, **CrowdSec + `nftables` Firewall Bouncer**, Kernel-WireGuard (`10.99.0.1/30`), **HAProxy 3.0** L4-SNI-Whitelist (`send-proxy-v2`) und WireGuard-interne Prometheus-Exporter (`node-exporter`, HAProxy, CrowdSec).

@@ -83,7 +83,7 @@ if [[ ! -s "$RESTIC_PASS" ]]; then
     exit 1
 fi
 
-RESTIC_CACHE="/root/.cache/restic"
+RESTIC_CACHE="/var/cache/restic"
 mkdir -p "$RESTIC_CACHE"
 
 # SRE-Fix: Optimized for Google Drive Limits
@@ -134,6 +134,31 @@ upload_daily() {
     echo "[+] Quell-Subvolume: $source_system (Snapshot ID: $latest_hdd)"
 
     echo "--> [Restic] Starte Block-Abgleich..."
+    local extra_excludes=()
+    if [[ "$source_system" == "root" ]]; then
+        extra_excludes=(
+            --exclude="./opt/docker/paperless/db"
+            --exclude="./opt/docker/paperless/tmp"
+            --exclude="./opt/docker/semaphore/db"
+            --exclude="./opt/docker/homeassistant/config/home-assistant_v2.db"
+            --exclude="./opt/docker/homeassistant/config/home-assistant_v2.db-wal"
+            --exclude="./opt/docker/homeassistant/config/home-assistant_v2.db-shm"
+            --exclude="./opt/docker/vaultwarden/data/db.sqlite3"
+            --exclude="./opt/docker/vaultwarden/data/db.sqlite3-wal"
+            --exclude="./opt/docker/vaultwarden/data/db.sqlite3-shm"
+            --exclude="./opt/docker/grafana/data/grafana.db"
+            --exclude="./opt/docker/grafana/data/grafana.db-wal"
+            --exclude="./opt/docker/grafana/data/grafana.db-shm"
+        )
+    elif [[ "$source_system" == "immich" ]]; then
+        extra_excludes=(
+            --exclude="./db"
+            --exclude="./model-cache"
+            --exclude="./data/restic-cache"
+            --exclude="./data/backups"
+        )
+    fi
+
     if ! (
         cd "$snap_dir" || exit 1
         restic -o rclone.args="$RCLONE_CONF" \
@@ -147,6 +172,7 @@ upload_daily() {
             --exclude="./var/tmp" \
             --exclude="./var/lib/docker" \
             --exclude="./var/lib/containerd" \
+            "${extra_excludes[@]}" \
             --compression auto \
             --pack-size 128 \
             --group-by host,tags \

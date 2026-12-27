@@ -51,25 +51,23 @@
     recurse: "{{ item.recurse | default(false) }}"
   loop:
     - { path: /opt/docker/semaphore, service: 'semaphore' }
-    - { path: /opt/docker/semaphore/db, owner: '70', group: '70', recurse: true, service: 'semaphore' }
-    - { path: /opt/docker/semaphore/playbooks, service: 'semaphore' }
+    - { path: /opt/docker/semaphore/db, owner: '70', group: '70', mode: '0700', service: 'semaphore' }
     - { path: /opt/docker/homeassistant, service: 'homeassistant' }
     - { path: /opt/docker/homeassistant/config, service: 'homeassistant' }
-    - { path: /opt/docker/homeassistant/matter, owner: '1000', group: '1000', recurse: true, service: 'homeassistant' }
+    - { path: /opt/docker/homeassistant/matter, owner: '1000', group: '1000', service: 'homeassistant' }
     - { path: /opt/docker/prometheus, service: 'prometheus' }
     - { path: /opt/docker/prometheus/config, service: 'prometheus' }
-    - { path: /opt/docker/prometheus/data, owner: '65534', recurse: true, service: 'prometheus' }
-    - { path: /opt/docker/prometheus/loki, owner: '10001', group: '10001', recurse: true, service: 'prometheus' }
+    - { path: /opt/docker/prometheus/data, owner: '65534', group: '65534', service: 'prometheus' }
+    - { path: /opt/docker/prometheus/loki, owner: '10001', group: '10001', service: 'prometheus' }
     - { path: /opt/docker/prometheus/alloy, service: 'prometheus' }
     - { path: /var/lib/node_exporter/textfile_collector, service: 'prometheus' }
     - { path: /opt/docker/grafana, service: 'grafana' }
-    - { path: /opt/docker/grafana/data, owner: '472', group: '472', recurse: true, service: 'grafana' }
+    - { path: /opt/docker/grafana/data, owner: '472', group: '472', service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning, service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning/datasources, service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning/dashboards, service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning/dashboards/definitions, service: 'grafana' }
     - { path: /opt/docker/grafana/provisioning/alerting, service: 'grafana' }
-    - { path: /opt/docker/grafana/provisioning/plugins, service: 'grafana' }
     - { path: /opt/docker/caddy, service: 'caddy' }
     - { path: /opt/docker/caddy/data, service: 'caddy' }
     - { path: /opt/docker/caddy/config, service: 'caddy' }
@@ -82,7 +80,7 @@
     - { path: /opt/docker/adguard/conf, service: 'adguard' }
     - { path: /opt/docker/paperless, service: 'paperless' }
     - { path: /opt/docker/paperless/data, service: 'paperless' }
-    - { path: /opt/docker/paperless/db, service: 'paperless' }
+    - { path: /opt/docker/paperless/db, owner: '999', group: '999', mode: '0700', service: 'paperless' }
     - { path: /opt/docker/paperless/consume, service: 'paperless' }
     - { path: /mnt/HDD-01/paperless/media, service: 'paperless' }
     - { path: /opt/docker/ollama, service: 'ollama' }
@@ -155,25 +153,10 @@
     - grafana
     - semaphore
     - vaultwarden
+  loop_control:
+    label: "{{ item }}"
+  no_log: true
   when: "item in (docker_apps_services | default([]))"
-- name: Remove legacy cloudflared stack if present
-  become: true
-  community.docker.docker_compose_v2:
-    project_src: /opt/docker/cloudflared
-    state: absent
-    remove_orphans: true
-  when: "'cloudflared' not in (docker_apps_services | default([]))"
-  failed_when: false
-- name: Remove legacy Cloudflare files and directories
-  become: true
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /opt/docker/cloudflared
-    - /opt/docker/caddy/Dockerfile
-    - /opt/docker/caddy/.env
-  when: "'cloudflared' not in (docker_apps_services | default([]))"
 - name: Gather local SSH host public keys for Semaphore known_hosts
   become: true
   ansible.builtin.slurp:
@@ -217,6 +200,42 @@
   ansible.builtin.command:
     cmd: docker exec caddy caddy reload --config /etc/caddy/Caddyfile
   when: "'caddy' in (docker_apps_services | default([])) and caddyfile_status.changed and (caddy_running.stdout | default('') != '')"
+- name: Deploy Docker container version & health Prometheus exporter
+  become: true
+  ansible.builtin.template:
+    src: container-metrics.py.j2
+    dest: /usr/local/bin/container-metrics.py
+    mode: '0755'
+    owner: root
+    group: root
+  tags: [ infrastructure_only, docker_apps ]
+- name: Deploy Docker container exporter systemd unit and timer
+  become: true
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: '0644'
+    owner: root
+    group: root
+  loop:
+    - container-metrics.service
+    - container-metrics.timer
+  register: container_metrics_units
+  tags: [ infrastructure_only, docker_apps ]
+- name: Enable and start container-metrics.timer
+  become: true
+  ansible.builtin.systemd:
+    name: container-metrics.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ container_metrics_units.changed }}"
+  tags: [ infrastructure_only, docker_apps ]
+- name: Capture container versions before Docker Compose updates
+  become: true
+  ansible.builtin.command: /usr/local/bin/container-metrics.py --no-prom --json
+  register: nas_containers_before_raw
+  changed_when: false
+  tags: [ infrastructure_only, docker_apps ]
 - name: Check Semaphore container status
   become: true
   ansible.builtin.command: docker ps -q -f name=semaphore
@@ -249,12 +268,19 @@
   when: "item != 'semaphore' or 'infrastructure_only' in ansible_run_tags"
   tags: [ infrastructure_only, docker_apps ]
 
+- name: Refresh container metrics and capture versions after Docker Compose updates
+  become: true
+  ansible.builtin.command: /usr/local/bin/container-metrics.py --json
+  register: nas_containers_after_raw
+  changed_when: false
+  tags: [ infrastructure_only, docker_apps ]
+
 - name: Prune unused Docker images and build cache older than 7 days after image pulls
   become: true
   ansible.builtin.shell: |
     docker image prune -a -f --filter "until=168h"
     docker builder prune -f --filter "until=168h"
   register: docker_prune_result
-  changed_when: "'Total reclaimed space: 0B' not in docker_prune_result.stdout or docker_prune_result.stdout.count('Total reclaimed space: 0B') < 2"
+  changed_when: "docker_prune_result.stdout is regex('(?m)^(?:Total reclaimed space:|Total:)\\s+(?!0(?:\\.0+)?B\\b)\\S+')"
   when: "'pull_images' in ansible_run_tags"
   tags: [ infrastructure_only, docker_apps ]

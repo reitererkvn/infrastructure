@@ -1,0 +1,16 @@
+---
+# Manuelles Bootstrap-Manifest für nackte 'ansible-core'-Installationen:
+#   ansible-galaxy collection install -r requirements.bootstrap.yml
+#
+# Hinweis: Das vollständige 'ansible'-Paket (auf dem Desktop sowie im
+# 'semaphoreui/semaphore'-Container) enthält diese Collections bereits offline.
+# Durch die Umbenennung von 'requirements.yml' -> 'requirements.bootstrap.yml'
+# führt Semaphore vor Task-Starts keinen Online-Check gegen galaxy.ansible.com
+# mehr aus und läuft auch bei Galaxy-Ausfällen zuverlässig durch.
+collections:
+  - name: ansible.posix
+    version: ">=2.0.0"
+  - name: community.general
+    version: ">=12.0.0"
+  - name: community.docker
+    version: ">=5.0.0"

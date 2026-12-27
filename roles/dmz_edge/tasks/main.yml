@@ -1,8 +1,15 @@
 ---
+- name: Capture installed APT package versions before updates
+  ansible.builtin.command: dpkg-query -W -f='${Package}\t${Version}\n'
+  register: apt_packages_before_raw
+  changed_when: false
+  tags: [ dmz, edge, system_upgrade ]
+
 - name: Update apt cache
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
+  changed_when: false
 
 - name: Upgrade system packages (manual only via --tags system_upgrade)
   ansible.builtin.apt:
@@ -414,3 +421,12 @@
     name: alloy
     enabled: true
     state: started
+
+- name: Capture installed APT package versions and reboot state after updates
+  ansible.builtin.shell: |
+    dpkg-query -W -f='${Package}\t${Version}\n'
+    echo "---REBOOT_REQUIRED---"
+    [ -f /var/run/reboot-required ] && echo "yes" || echo "no"
+  register: apt_packages_after_raw
+  changed_when: false
+  tags: [ dmz, edge, system_upgrade ]

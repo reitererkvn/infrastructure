@@ -23,7 +23,6 @@ services:
       SEMAPHORE_DB_PORT: "5432"
       SEMAPHORE_DB_DIALECT: postgres
       SEMAPHORE_DB: ${SEMAPHORE_DB_NAME:-semaphore}
-      SEMAPHORE_PLAYBOOK_PATH: /home/semaphore/playbooks
       SEMAPHORE_ADMIN_PASSWORD: ${SEMAPHORE_ADMIN_PASS}
       SEMAPHORE_ADMIN_NAME: ${SEMAPHORE_ADMIN_NAME:-Admin}
       SEMAPHORE_ADMIN_EMAIL: ${SEMAPHORE_ADMIN_EMAIL:-admin@example.com}
@@ -35,7 +34,6 @@ services:
     depends_on:
       - semaphore-db
     volumes:
-      - /opt/docker/semaphore/playbooks:/home/semaphore/playbooks
       - /opt/docker/semaphore/ssh_known_hosts:/etc/ssh/ssh_known_hosts:ro
     restart: unless-stopped
 

@@ -174,11 +174,6 @@
     name: snapper
     state: present
 
-- name: Remove legacy broken snapper config (immich_data)
-  ansible.builtin.file:
-    path: /etc/snapper/configs/immich_data
-    state: absent
-
 - name: Deploy snapper configurations (SSD and HDD)
   ansible.builtin.template:
     src: snapper.j2

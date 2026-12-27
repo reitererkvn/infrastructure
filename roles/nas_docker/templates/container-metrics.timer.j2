@@ -1,0 +1,11 @@
+# Managed by Ansible (nas_docker)
+[Unit]
+Description=Run Docker Container Prometheus Exporter every minute
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

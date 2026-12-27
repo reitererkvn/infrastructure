@@ -1,5 +1,4 @@
 services:
-{% if inventory_hostname == 'nas-01' %}
   immich-server:
     container_name: immich_server
     image: ghcr.io/immich-app/immich-server:release
@@ -56,7 +55,6 @@ services:
     healthcheck:
       disable: false
 
-{% endif %}
 networks:
   proxy_net:
     external: true

@@ -20,7 +20,7 @@ Internet (IPv4/IPv6, INWX DNS + DNSSEC)
    ║  ausgehend von nas-01 initiiert (kein Port-Forwarding auf der FritzBox)
    ▼
 [ nas-01 — Debian 13, i5-12400F, 16 GB RAM, GTX 1070 Ti, 512 GB NVMe + 3 TB WD Red ]
-   • Fail-Closed Firewall (table inet dmz_guard in prerouting): erlaubt nur TCP 443 zu Caddy
+   • Fail-Closed Firewall (table inet dmz_guard in prerouting): erlaubt nur TCP 443 (Caddy) & TCP 3100 (Write-Only Loki Push)
    • Caddy (caddy:latest) terminiert TLS nativ (Let's Encrypt über dmz-01 + Tailscale-Zertifikate)
    • AdGuard Home (IPv4 + ULA-IPv6 Split-DNS: *.rnet.at → 192.168.178.46 im Heimnetz)
    • Docker Stack im isolierten proxy_net (172.30.0.0/16)
@@ -46,7 +46,7 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
   * Event-basierter Cloud-Backup-Trigger (`homeserver-cloud-backup.path`) für eingehende Desktop-Snapshots (`homeserver_sync.done`).
   * Prometheus Textfile-Metriken (`/var/lib/node_exporter/textfile_collector/`) für **Backup-Status/Alter**, **standby-sichere HDD-01 Drehzahl/Status-Erfassung** (`hdd-state-metrics.timer` via `hdparm -C`) sowie **NVMe- & standby-sichere HDD S.M.A.R.T.-Gesundheitswerte** (`smart-metrics.timer` alle 15 Min., weckt die Platte nicht auf).
 * **`nas_dmz_tunnel`** (`tags: dmz_tunnel, nas`): Ausgehender WireGuard-Tunnel (`wg-dmz`, `10.99.0.2/30`) zu `dmz-01` mit fail-closed `nftables`-Isolation (`table inet dmz_guard` via `PreUp`), die jeglichen Traffic von `dmz-01` außer `TCP 443` (Caddy) und `TCP 3100` (Write-Only Loki-Push-Proxy über Caddy) bereits vor Routing/Docker-NAT verwirft.
-* **`nas_docker`** (`tags: docker, nas`): Provisioniert sämtliche Container, Netzwerke, Grafana-Dashboards & Telegram-Alert-Regeln unter `/opt/docker/` inkl. automatischem `docker image/builder prune` (> 7 Tage) bei Image-Pulls.
+* **`nas_docker`** (`tags: docker, nas`): Provisioniert sämtliche Container, Netzwerke, Grafana-Dashboards & Telegram-Alert-Regeln unter `/opt/docker/`, den standby-sicheren Docker-Versions-/Health-Exporter (`container-metrics.timer`) sowie automatisches `docker image/builder prune` (> 7 Tage) bei Image-Pulls.
 
 ### DMZ-Edge-Infrastruktur (`dmz.yml` → Host `dmz-01`)
 * **`dmz_edge`** (`tags: dmz, edge`): Provisioniert und härtet den Netcup Debian-13-VPS komplett von Grund auf: Admin-User `kevin` (`NOPASSWD` sudo, Key-only SSH, `PermitRootLogin no`, `AllowAgentForwarding no`), 1-GiB-Swapfile, TCP-BBR + 32-MiB-Buffer (`ip_forward = 0`), `unattended-upgrades` inkl. bedingtem Auto-Reboot um `04:30` (nur bei `/var/run/reboot-required`), `nftables` Default-Drop, **CrowdSec + `nftables` Firewall Bouncer**, Kernel-WireGuard (`10.99.0.1/30`), **HAProxy 3.0** L4-SNI-Whitelist (`send-proxy-v2`), WireGuard-interne Prometheus-Exporter (`node-exporter`, HAProxy, CrowdSec) und **Grafana Alloy** (Log-Shipping von Journal + CrowdSec Write-Only nach `nas-01`).
@@ -72,7 +72,7 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
 ## 🔔 Monitoring & Alarmierung (`@sysalert_01_bot`)
 
 * **Grafana Dashboards** (provisioniert in `roles/nas_docker/files/grafana/dashboards/`):
-  * `nas-overview.json`: Host-Ressourcen, CPU/NVMe-Temp, GTX 1070 Ti (Load, Temp, Watt, VRAM), Top-10 Docker-Container (RAM/CPU), Backup-Status & Alter, HDD-01 Drehzahl/Standby-Verlauf (`0 RPM` / `5400 RPM`), S.M.A.R.T.-Health/Wearout/Sektoren sowie Caddy HTTP-Requests & p95-Latenzen.
+  * `nas-overview.json`: Host-Ressourcen, CPU/NVMe-Temp, GTX 1070 Ti (Load, Temp, Watt, VRAM), **komplette interaktive Docker-Container-Übersichtstabelle** (alle Container mit Health/Status, echter App-Version, Uptime, CPU %, RAM, Net RX/TX, Restarts, OOM-Kills & Klick-Filter für Loki-Logs) + Top-10-Trends, Backup-Status & Alter, HDD-01 Drehzahl/Standby-Verlauf (`0 RPM` / `5400 RPM`), S.M.A.R.T.-Health/Wearout/Sektoren sowie Caddy HTTP-Requests & p95-Latenzen.
   * `dmz-overview.json`: DMZ-Status, aktive CrowdSec-Bans & Alerts, HAProxy HTTPS-Sessions & geblockte SNI-Scans, Public vs. WireGuard-Traffic, VPS-Ressourcen sowie Blackbox End-to-End HTTPS-Status, TLS-Zertifikat-Restlaufzeit & Antwortzeiten.
 * **Grafana Telegram-Alarme** (provisioniert unter `/opt/docker/grafana/provisioning/alerting/`):
   * Backup fehlgeschlagen (`nas_backup_last_status < 1`)
@@ -82,14 +82,17 @@ Das Master-Playbook `site.yml` bündelt die beiden strikt getrennten Host-Playbo
   * Öffentlicher Dienst über DMZ/HTTPS nicht erreichbar (`probe_success < 1` für `> 3 min`)
   * TLS-Zertifikat läuft in `< 14 Tagen` ab
   * Festplatten S.M.A.R.T.-Status fehlerhaft oder HDD-01 defekte/pending Sektoren (`> 0`)
-* **Semaphore UI:** Sendet Task-Status inkl. direktem Link (`SEMAPHORE_WEB_ROOT`) an Telegram.
+* **Semaphore UI & Ansible Update-Report (`callback_plugins/telegram_report.py`):** Semaphore sendet den Task-Status inkl. Link (`SEMAPHORE_WEB_ROOT`), während das Ansible-Callback-Plugin `telegram_report` am Ende jedes Laufs einen strukturierten HTML-Änderungsbericht an Telegram schickt (aktualisierte Docker-Container `alt → neu`, aktualisierte `apt`-Pakete `alt → neu`, allgemeiner Konfigurations-/Task-Diff, freigegebener Docker-Prune-Speicher sowie ausstehender Reboot-Status).
 
 ---
 
 ## 🛠️ Betrieb, CLI & Semaphore
 
 ### Voraussetzungen (Bootstrap auf neuer Hardware)
-1. **Ansible Collections:** `ansible-galaxy collection install -r requirements.yml`
+1. **Ansible Collections (nur bei nacktem `ansible-core`; im vollen `ansible`-Paket & in Semaphore bereits offline enthalten):**
+   ```bash
+   ansible-galaxy collection install -r requirements.bootstrap.yml
+   ```
 2. **Frischer `dmz-01` Bootstrap (einmalig als `root`):**
    ```bash
    ansible-playbook dmz.yml -e ansible_user=root

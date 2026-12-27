@@ -1,8 +1,15 @@
 ---
+- name: Capture installed APT package versions before updates
+  ansible.builtin.command: dpkg-query -W -f='${Package}\t${Version}\n'
+  register: apt_packages_before_raw
+  changed_when: false
+  tags: [ base, nas, system_upgrade ]
+
 - name: Update apt cache
   ansible.builtin.apt:
     update_cache: yes
     cache_valid_time: 3600
+  changed_when: false
 
 - name: Upgrade system packages (manual only via --tags system_upgrade)
   ansible.builtin.apt:
@@ -182,11 +189,40 @@
     state: directory
     mode: '0700'
 
+- name: Read existing rclone config if present
+  ansible.builtin.slurp:
+    src: /root/.config/rclone/rclone.conf
+  register: existing_rclone_conf
+  failed_when: false
+  no_log: true
+
 - name: Deploy rclone config from vault
   ansible.builtin.template:
     src: rclone.conf.j2
     dest: /root/.config/rclone/rclone.conf
+    owner: root
+    group: root
     mode: '0600'
+  no_log: true
+  when: >-
+    (existing_rclone_conf.content is not defined) or
+    (
+      (existing_rclone_conf.content | b64decode
+        | regex_replace('"access_token"\s*:\s*"[^"]*",?', '')
+        | regex_replace('"expiry"\s*:\s*"[^"]*",?', '')
+        | regex_replace('"expires_in"\s*:\s*[0-9]+,?', '')
+        | regex_replace(',\s*\}', '}')
+        | regex_replace('(?m)[ \t]+$', '')
+        | trim)
+      !=
+      (lookup('template', 'rclone.conf.j2')
+        | regex_replace('"access_token"\s*:\s*"[^"]*",?', '')
+        | regex_replace('"expiry"\s*:\s*"[^"]*",?', '')
+        | regex_replace('"expires_in"\s*:\s*[0-9]+,?', '')
+        | regex_replace(',\s*\}', '}')
+        | regex_replace('(?m)[ \t]+$', '')
+        | trim)
+    )
 
 - name: Configure native HDD spindown in /etc/hdparm.conf
   ansible.builtin.copy:
@@ -246,3 +282,12 @@
     enabled: yes
     state: started
     daemon_reload: yes
+
+- name: Capture installed APT package versions and reboot state after updates
+  ansible.builtin.shell: |
+    dpkg-query -W -f='${Package}\t${Version}\n'
+    echo "---REBOOT_REQUIRED---"
+    [ -f /var/run/reboot-required ] && echo "yes" || echo "no"
+  register: apt_packages_after_raw
+  changed_when: false
+  tags: [ base, nas, system_upgrade ]

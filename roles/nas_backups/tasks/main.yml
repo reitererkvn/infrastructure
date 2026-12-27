@@ -10,22 +10,7 @@
     content: "{{ restic_password }}"
     dest: /root/.config/restic/password
     mode: '0600'
-
-- name: Remove legacy hdd-spindown service and script (replaced by native /etc/hdparm.conf)
-  ansible.builtin.systemd:
-    name: hdd-spindown.service
-    enabled: no
-    state: stopped
-  failed_when: false
-
-- name: Delete legacy hdd-spindown unit and script files
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /etc/systemd/system/hdd-spindown.service
-    - /usr/local/bin/hdd-spindown.sh
-  notify: Reload Systemd
+  no_log: true
 
 - name: Ensure Prometheus node_exporter textfile collector directory exists
   ansible.builtin.file:
@@ -47,34 +32,6 @@
     - nas_cloud_sync.sh
     - nas_local_snapshot_sync.sh
     - smart-metrics.sh
-
-- name: Disable legacy split NAS backup timers, paths, and services (replaced by nas-nightly pipeline)
-  ansible.builtin.systemd:
-    name: "{{ item }}"
-    enabled: no
-    state: stopped
-  loop:
-    - immich-tiering.timer
-    - immich-tiering.service
-    - nas-local-sync.timer
-    - nas-local-sync.service
-    - nas-cloud-backup.path
-    - nas-cloud-backup.service
-  failed_when: false
-
-- name: Remove legacy split NAS backup unit files and obsolete trigger file
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /etc/systemd/system/immich-tiering.timer
-    - /etc/systemd/system/immich-tiering.service
-    - /etc/systemd/system/nas-local-sync.timer
-    - /etc/systemd/system/nas-local-sync.service
-    - /etc/systemd/system/nas-cloud-backup.path
-    - /etc/systemd/system/nas-cloud-backup.service
-    - /var/lib/nas-sync-triggers/nas_local_sync.done
-  notify: Reload Systemd
 
 - name: Deploy Systemd Services and Timers
   ansible.builtin.template:

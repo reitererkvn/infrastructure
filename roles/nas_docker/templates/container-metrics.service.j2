@@ -1,0 +1,10 @@
+# Managed by Ansible (nas_docker)
+[Unit]
+Description=Export Docker Container Versions, Health & Restarts to Prometheus
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/container-metrics.py
+User=root

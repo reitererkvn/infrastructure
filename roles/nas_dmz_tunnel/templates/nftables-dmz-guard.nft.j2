@@ -2,7 +2,7 @@
 # Managed by Ansible (nas_dmz_tunnel)
 # Fail-closed DMZ isolation for WireGuard interface {{ dmz_wg_interface }}.
 # Runs in prerouting (priority mangle, -150) BEFORE routing and BEFORE Docker dstnat (-100),
-# blocking all inbound packets from dmz-01 except TCP 443 (Caddy) and rate-limited ICMP echo.
+# blocking all inbound packets from dmz-01 except TCP 443 (Caddy), TCP 3100 (Write-Only Loki Push), and rate-limited ICMP echo.
 
 table inet dmz_guard
 delete table inet dmz_guard

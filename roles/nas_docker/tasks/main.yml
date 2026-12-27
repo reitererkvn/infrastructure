@@ -202,8 +202,8 @@
   when: "'caddy' in (docker_apps_services | default([])) and caddyfile_status.changed and (caddy_running.stdout | default('') != '')"
 - name: Deploy Docker container version & health Prometheus exporter
   become: true
-  ansible.builtin.template:
-    src: container-metrics.py.j2
+  ansible.builtin.copy:
+    src: container-metrics.py
     dest: /usr/local/bin/container-metrics.py
     mode: '0755'
     owner: root
@@ -211,8 +211,8 @@
   tags: [ infrastructure_only, docker_apps ]
 - name: Deploy Docker container exporter systemd unit and timer
   become: true
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
+  ansible.builtin.copy:
+    src: "systemd/{{ item }}"
     dest: "/etc/systemd/system/{{ item }}"
     mode: '0644'
     owner: root

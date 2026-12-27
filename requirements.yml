@@ -6,3 +6,6 @@ collections:
     version: ">=8.0.0"
   - name: community.docker
     version: ">=3.10.0"
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: ">=14.1.0"
